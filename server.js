@@ -12,359 +12,372 @@ const io = new Server(server, {
   }
 });
 
+app.use(express.static(path.join(__dirname, 'public')));
+
 const MAP_SIZE = 50;
 const RESOURCE_COUNT = 10;
-const PLAYER_COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#9b59b6', '#f39c12', '#1abc9c'];
+const PLAYER_COLORS = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
+const RESOURCE_TYPES = ['gold', 'farm', 'wood'];
+const RESOURCE_NAMES = { gold: '金矿', farm: '农田', wood: '木厂' };
 
-const RESOURCE_TYPES = [
-  { type: 'gold', name: '金矿', emoji: '⛏️' },
-  { type: 'farm', name: '农田', emoji: '🌾' },
-  { type: 'lumber', name: '木厂', emoji: '🪵' }
-];
-
-let gameState = {
+const gameState = {
   map: [],
-  players: {},
   resources: [],
-  armies: [],
-  nextPlayerId: 0
+  players: new Map(),
+  armies: new Map(),
+  occupiedPositions: new Set(),
+  nextPlayerId: 1
 };
 
-function initGame() {
-  gameState.map = Array(MAP_SIZE).fill(null).map(() => Array(MAP_SIZE).fill(null));
-  gameState.resources = [];
-  gameState.players = {};
-  gameState.armies = [];
-  gameState.nextPlayerId = 0;
-
-  const usedPositions = new Set();
+function generateMap() {
+  for (let x = 0; x < MAP_SIZE; x++) {
+    gameState.map[x] = [];
+    for (let y = 0; y < MAP_SIZE; y++) {
+      gameState.map[x][y] = { type: 'empty', x, y };
+    }
+  }
 
   for (let i = 0; i < RESOURCE_COUNT; i++) {
-    let x, y, key;
+    let x, y;
     do {
       x = Math.floor(Math.random() * MAP_SIZE);
       y = Math.floor(Math.random() * MAP_SIZE);
-      key = `${x},${y}`;
-    } while (usedPositions.has(key));
-
-    usedPositions.add(key);
+    } while (gameState.occupiedPositions.has(`${x},${y}`));
 
     const resourceType = RESOURCE_TYPES[Math.floor(Math.random() * RESOURCE_TYPES.length)];
     const resource = {
-      id: i,
-      x,
-      y,
-      ...resourceType
+      id: `resource_${i}`,
+      type: resourceType,
+      name: RESOURCE_NAMES[resourceType],
+      x, y
     };
-
     gameState.resources.push(resource);
-    gameState.map[y][x] = { type: 'resource', data: resource };
+    gameState.map[x][y] = { ...gameState.map[x][y], type: 'resource', resource };
+    gameState.occupiedPositions.add(`${x},${y}`);
   }
 }
 
-function findEmptyPosition() {
+function getRandomPosition() {
   let x, y;
   let attempts = 0;
   do {
     x = Math.floor(Math.random() * MAP_SIZE);
     y = Math.floor(Math.random() * MAP_SIZE);
     attempts++;
-  } while (gameState.map[y][x] !== null && attempts < 1000);
-
-  return attempts < 1000 ? { x, y } : null;
+  } while (gameState.occupiedPositions.has(`${x},${y}`) && attempts < 1000);
+  
+  return { x, y };
 }
 
-function getPublicGameState() {
+function getGameStateForClient(playerId) {
+  const players = {};
+  gameState.players.forEach((player, id) => {
+    players[id] = {
+      id: player.id,
+      name: player.name,
+      x: player.x,
+      y: player.y,
+      color: player.color,
+      resources: player.resources,
+      troops: player.troops
+    };
+  });
+
+  const armies = {};
+  gameState.armies.forEach((army, id) => {
+    armies[id] = {
+      id: army.id,
+      playerId: army.playerId,
+      startX: army.startX,
+      startY: army.startY,
+      targetX: army.targetX,
+      targetY: army.targetY,
+      currentX: army.currentX,
+      currentY: army.currentY,
+      troops: army.troops,
+      type: army.type,
+      startTime: army.startTime,
+      estimatedTime: army.estimatedTime
+    };
+  });
+
   return {
     mapSize: MAP_SIZE,
     resources: gameState.resources,
-    players: Object.keys(gameState.players).map(id => ({
-      id: gameState.players[id].id,
-      name: gameState.players[id].name,
-      x: gameState.players[id].x,
-      y: gameState.players[id].y,
-      color: gameState.players[id].color,
-      food: gameState.players[id].food,
-      gold: gameState.players[id].gold,
-      army: gameState.players[id].army
-    })),
-    armies: gameState.armies.map(a => ({
-      id: a.id,
-      playerId: a.playerId,
-      startX: a.startX,
-      startY: a.startY,
-      targetX: a.targetX,
-      targetY: a.targetY,
-      currentX: a.currentX,
-      currentY: a.currentY,
-      strength: a.strength,
-      type: a.type,
-      startTime: a.startTime,
-      endTime: a.endTime
-    }))
+    players,
+    armies,
+    myId: playerId
   };
 }
 
-let armyIdCounter = 0;
-
-function createArmy(playerId, targetX, targetY, strength, type = 'infantry') {
-  const player = gameState.players[playerId];
-  if (!player || player.army < strength) return null;
-
-  player.army -= strength;
-
-  const distance = Math.sqrt(
-    Math.pow(targetX - player.x, 2) + Math.pow(targetY - player.y, 2)
-  );
-  const travelTime = distance * 1000; // 每格1秒
-
-  const army = {
-    id: ++armyIdCounter,
-    playerId,
-    startX: player.x,
-    startY: player.y,
-    targetX,
-    targetY,
-    currentX: player.x,
-    currentY: player.y,
-    strength,
-    type,
-    startTime: Date.now(),
-    endTime: Date.now() + travelTime
-  };
-
-  gameState.armies.push(army);
-  return army;
+function getDistance(x1, y1, x2, y2) {
+  return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
 }
-
-function updateArmies() {
-  const now = Date.now();
-  const arrivedArmies = [];
-
-  for (let i = gameState.armies.length - 1; i >= 0; i--) {
-    const army = gameState.armies[i];
-    const progress = Math.min(1, (now - army.startTime) / (army.endTime - army.startTime));
-
-    army.currentX = army.startX + (army.targetX - army.startX) * progress;
-    army.currentY = army.startY + (army.targetY - army.startY) * progress;
-
-    if (progress >= 1) {
-      arrivedArmies.push({ army, index: i });
-    }
-  }
-
-  for (const { army, index } of arrivedArmies) {
-    handleArmyArrival(army, index);
-  }
-}
-
-function handleArmyArrival(army, index) {
-  const targetY = Math.round(army.targetY);
-  const targetX = Math.round(army.targetX);
-
-  let tile = null;
-  if (targetY >= 0 && targetY < gameState.map.length) {
-    if (targetX >= 0 && targetX < gameState.map[targetY].length) {
-      tile = gameState.map[targetY][targetX];
-    }
-  }
-
-  if (tile && tile.type === 'resource') {
-    const resource = tile.data;
-    const player = gameState.players[army.playerId];
-    if (player) {
-      if (resource.type === 'gold') {
-        player.gold += 10 * army.strength;
-      } else if (resource.type === 'farm') {
-        player.food += 10 * army.strength;
-      } else if (resource.type === 'lumber') {
-        player.gold += 5 * army.strength;
-        player.food += 5 * army.strength;
-      }
-    }
-  }
-
-  let attackedPlayer = null;
-  for (const pid in gameState.players) {
-    const p = gameState.players[pid];
-    if (Math.abs(p.x - army.targetX) < 0.5 && Math.abs(p.y - army.targetY) < 0.5) {
-      if (parseInt(pid) !== army.playerId) {
-        attackedPlayer = p;
-      }
-      break;
-    }
-  }
-
-  if (attackedPlayer) {
-    const attacker = gameState.players[army.playerId];
-    const defender = attackedPlayer;
-
-    const attackerLoss = Math.floor(defender.army * 0.5);
-    const defenderLoss = Math.floor(army.strength * 0.5);
-
-    const remainingAttacker = army.strength - attackerLoss;
-    const remainingDefender = defender.army - defenderLoss;
-
-    let battleResult;
-    if (remainingAttacker > remainingDefender) {
-      battleResult = {
-        winner: army.playerId,
-        loser: defender.id,
-        winnerRemain: remainingAttacker,
-        loserRemain: Math.max(0, remainingDefender),
-        type: 'victory'
-      };
-      
-      if (attacker) {
-        attacker.army += Math.max(0, remainingAttacker);
-      }
-      if (defender) {
-        defender.army = Math.max(0, remainingDefender);
-      }
-    } else {
-      battleResult = {
-        winner: defender.id,
-        loser: army.playerId,
-        winnerRemain: Math.max(0, remainingDefender),
-        loserRemain: Math.max(0, remainingAttacker),
-        type: 'defeat'
-      };
-
-      if (defender) {
-        defender.army = Math.max(0, remainingDefender);
-      }
-      
-      if (attacker && remainingAttacker > 0) {
-        attacker.army += Math.max(0, remainingAttacker);
-      }
-    }
-
-    io.emit('battle', {
-      attacker: army.playerId,
-      defender: defender.id,
-      result: battleResult
-    });
-  }
-
-  const armyIndex = gameState.armies.findIndex(a => a.id === army.id);
-  if (armyIndex !== -1) {
-    gameState.armies.splice(armyIndex, 1);
-  }
-}
-
-// 资源采集定时器
-setInterval(() => {
-  for (const pid in gameState.players) {
-    const player = gameState.players[pid];
-    
-    gameState.resources.forEach(resource => {
-      const distance = Math.sqrt(
-        Math.pow(resource.x - player.x, 2) + Math.pow(resource.y - player.y, 2)
-      );
-      
-      if (distance < 3) {
-        if (resource.type === 'gold') {
-          player.gold += 5;
-        } else if (resource.type === 'farm') {
-          player.food += 5;
-        } else if (resource.type === 'lumber') {
-          player.gold += 2;
-          player.food += 2;
-        }
-      }
-    });
-  }
-  
-  io.emit('update', getPublicGameState());
-}, 5000);
-
-// 游戏主循环
-setInterval(() => {
-  updateArmies();
-  io.emit('update', getPublicGameState());
-}, 100);
 
 io.on('connection', (socket) => {
   console.log('Player connected:', socket.id);
 
-  const playerPos = findEmptyPosition();
-  if (!playerPos) {
-    socket.emit('error', { message: '地图已满' });
-    socket.disconnect();
-    return;
-  }
-
-  const playerId = gameState.nextPlayerId++;
-  const playerColor = PLAYER_COLORS[playerId % PLAYER_COLORS.length];
-  const playerName = `玩家${playerId + 1}`;
+  const playerId = `player_${gameState.nextPlayerId++}`;
+  const playerName = `玩家${gameState.nextPlayerId - 1}`;
+  const color = PLAYER_COLORS[gameState.players.size % PLAYER_COLORS.length];
+  const position = getRandomPosition();
 
   const player = {
     id: playerId,
     socketId: socket.id,
     name: playerName,
-    x: playerPos.x,
-    y: playerPos.y,
-    color: playerColor,
-    food: 500,
-    gold: 500,
-    army: 100
+    x: position.x,
+    y: position.y,
+    color: color,
+    resources: {
+      gold: 100,
+      food: 100,
+      wood: 100
+    },
+    troops: {
+      infantry: 50,
+      cavalry: 20
+    }
   };
 
-  gameState.players[playerId] = player;
-  gameState.map[playerPos.y][playerPos.x] = { type: 'player', data: player };
+  gameState.players.set(playerId, player);
+  gameState.occupiedPositions.add(`${position.x},${position.y}`);
 
-  socket.emit('init', {
-    playerId: playerId,
-    ...getPublicGameState()
+  socket.emit('gameState', getGameStateForClient(playerId));
+  io.emit('playerJoined', {
+    id: playerId,
+    name: playerName,
+    x: position.x,
+    y: position.y,
+    color: color,
+    resources: player.resources,
+    troops: player.troops
   });
 
-  io.emit('update', getPublicGameState());
-
-  socket.on('recruit', () => {
-    const player = gameState.players[playerId];
+  socket.on('recruit', (data) => {
+    const player = gameState.players.get(playerId);
     if (!player) return;
 
-    const cost = { food: 50, gold: 30 };
-    if (player.food >= cost.food && player.gold >= cost.gold) {
-      player.food -= cost.food;
-      player.gold -= cost.gold;
-      player.army += 20;
-
-      io.emit('update', getPublicGameState());
+    const { type, count } = data;
+    if (type === 'infantry') {
+      const cost = count * 10;
+      if (player.resources.gold >= cost && player.resources.food >= cost / 2) {
+        player.resources.gold -= cost;
+        player.resources.food -= cost / 2;
+        player.troops.infantry += count;
+        io.emit('playerUpdated', {
+          id: playerId,
+          resources: player.resources,
+          troops: player.troops
+        });
+      }
+    } else if (type === 'cavalry') {
+      const cost = count * 25;
+      if (player.resources.gold >= cost && player.resources.food >= cost) {
+        player.resources.gold -= cost;
+        player.resources.food -= cost;
+        player.troops.cavalry += count;
+        io.emit('playerUpdated', {
+          id: playerId,
+          resources: player.resources,
+          troops: player.troops
+        });
+      }
     }
   });
 
-  socket.on('march', ({ targetX, targetY, strength, type = 'infantry' }) => {
-    const army = createArmy(playerId, targetX, targetY, strength, type);
-    if (army) {
-      io.emit('update', getPublicGameState());
+  socket.on('march', (data) => {
+    const player = gameState.players.get(playerId);
+    if (!player) return;
+
+    const { targetX, targetY, infantry, cavalry } = data;
+    
+    if (infantry > player.troops.infantry || cavalry > player.troops.cavalry) {
+      return;
     }
+
+    const distance = getDistance(player.x, player.y, targetX, targetY);
+    const estimatedTime = distance * 1000;
+
+    const armyId = `army_${Date.now()}`;
+    const army = {
+      id: armyId,
+      playerId: playerId,
+      startX: player.x,
+      startY: player.y,
+      targetX: targetX,
+      targetY: targetY,
+      currentX: player.x,
+      currentY: player.y,
+      troops: { infantry, cavalry },
+      type: cavalry > 0 ? 'cavalry' : 'infantry',
+      startTime: Date.now(),
+      estimatedTime: estimatedTime
+    };
+
+    player.troops.infantry -= infantry;
+    player.troops.cavalry -= cavalry;
+    gameState.armies.set(armyId, army);
+
+    io.emit('playerUpdated', {
+      id: playerId,
+      resources: player.resources,
+      troops: player.troops
+    });
+
+    io.emit('armyMoved', {
+      id: armyId,
+      playerId: playerId,
+      startX: player.x,
+      startY: player.y,
+      targetX: targetX,
+      targetY: targetY,
+      currentX: player.x,
+      currentY: player.y,
+      troops: { infantry, cavalry },
+      type: army.type,
+      startTime: army.startTime,
+      estimatedTime: estimatedTime
+    });
   });
 
   socket.on('disconnect', () => {
     console.log('Player disconnected:', socket.id);
-    
-    const player = gameState.players[playerId];
+    const player = Array.from(gameState.players.values()).find(p => p.socketId === socket.id);
     if (player) {
-      gameState.map[player.y][player.x] = null;
-      delete gameState.players[playerId];
-      
-      gameState.armies = gameState.armies.filter(a => a.playerId !== playerId);
-      
-      io.emit('update', getPublicGameState());
+      gameState.occupiedPositions.delete(`${player.x},${player.y}`);
+      gameState.players.delete(player.id);
+      io.emit('playerLeft', player.id);
     }
   });
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+setInterval(() => {
+  const now = Date.now();
+  const armiesToRemove = [];
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+  gameState.armies.forEach((army, armyId) => {
+    const elapsed = now - army.startTime;
+    const progress = Math.min(elapsed / army.estimatedTime, 1);
+    
+    army.currentX = army.startX + (army.targetX - army.startX) * progress;
+    army.currentY = army.startY + (army.targetY - army.startY) * progress;
 
-initGame();
+    if (progress >= 1) {
+      armiesToRemove.push(armyId);
+      
+      const targetResource = gameState.resources.find(r => 
+        Math.abs(r.x - army.targetX) < 0.5 && Math.abs(r.y - army.targetY) < 0.5
+      );
 
-const PORT = 8080;
+      if (targetResource) {
+        console.log('Army reached resource:', targetResource.name);
+      }
+
+      let targetPlayer = null;
+      gameState.players.forEach((player, pid) => {
+        if (Math.abs(player.x - army.targetX) < 0.5 && Math.abs(player.y - army.targetY) < 0.5) {
+          targetPlayer = player;
+        }
+      });
+
+      if (targetPlayer && targetPlayer.id !== army.playerId) {
+        const attackerPower = army.troops.infantry * 1 + army.troops.cavalry * 2;
+        const defenderPower = targetPlayer.troops.infantry * 1 + targetPlayer.troops.cavalry * 2;
+        
+        const attackerPlayer = gameState.players.get(army.playerId);
+        
+        if (attackerPower > defenderPower) {
+          const remainingPower = attackerPower - defenderPower;
+          targetPlayer.troops.infantry = 0;
+          targetPlayer.troops.cavalry = 0;
+          
+          if (remainingPower > 0) {
+            const ratio = remainingPower / attackerPower;
+            if (attackerPlayer) {
+              attackerPlayer.troops.infantry += Math.floor(army.troops.infantry * ratio);
+              attackerPlayer.troops.cavalry += Math.floor(army.troops.cavalry * ratio);
+            }
+          }
+          
+          io.emit('battleResult', {
+            winner: army.playerId,
+            loser: targetPlayer.id,
+            message: '胜利！歼敌 ' + Math.floor(defenderPower)
+          });
+        } else {
+          const remainingPower = defenderPower - attackerPower;
+          const ratio = remainingPower / defenderPower;
+          
+          targetPlayer.troops.infantry = Math.floor(targetPlayer.troops.infantry * ratio);
+          targetPlayer.troops.cavalry = Math.floor(targetPlayer.troops.cavalry * ratio);
+          
+          io.emit('battleResult', {
+            winner: targetPlayer.id,
+            loser: army.playerId,
+            message: '战败，剩余兵力撤回'
+          });
+        }
+
+        io.emit('playerUpdated', {
+          id: targetPlayer.id,
+          resources: targetPlayer.resources,
+          troops: targetPlayer.troops
+        });
+
+        if (attackerPlayer) {
+          io.emit('playerUpdated', {
+            id: attackerPlayer.id,
+            resources: attackerPlayer.resources,
+            troops: attackerPlayer.troops
+          });
+        }
+      }
+    }
+
+    io.emit('armyUpdated', {
+      id: armyId,
+      currentX: army.currentX,
+      currentY: army.currentY
+    });
+  });
+
+  armiesToRemove.forEach(armyId => {
+    gameState.armies.delete(armyId);
+    io.emit('armyRemoved', armyId);
+  });
+}, 100);
+
+setInterval(() => {
+  gameState.armies.forEach((army, armyId) => {
+    const resource = gameState.resources.find(r => 
+      Math.abs(r.x - army.currentX) < 0.5 && Math.abs(r.y - army.currentY) < 0.5
+    );
+    
+    if (resource) {
+      const player = gameState.players.get(army.playerId);
+      if (player) {
+        if (resource.type === 'gold') {
+          player.resources.gold += 10;
+        } else if (resource.type === 'farm') {
+          player.resources.food += 10;
+        } else if (resource.type === 'wood') {
+          player.resources.wood += 10;
+        }
+        
+        io.emit('playerUpdated', {
+          id: army.playerId,
+          resources: player.resources,
+          troops: player.troops
+        });
+      }
+    }
+  });
+}, 5000);
+
+generateMap();
+
+const PORT = 3000;
 server.listen(PORT, () => {
-  console.log(`战略游戏服务器运行在 http://localhost:${PORT}`);
+  console.log(`Strategy Game Server running on http://localhost:${PORT}`);
 });
