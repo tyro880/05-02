@@ -20,6 +20,54 @@ const PLAYER_COLORS = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#
 const RESOURCE_TYPES = ['gold', 'farm', 'wood'];
 const RESOURCE_NAMES = { gold: '金矿', farm: '农田', wood: '木厂' };
 
+const BUILDING_TYPES = {
+  barracks: {
+    name: '兵营',
+    description: '解锁招兵功能',
+    icon: '⚔️',
+    cost: { food: 50, gold: 100 },
+    buildTime: 5000,
+    baseProduction: {},
+    special: 'unlockRecruit'
+  },
+  farm: {
+    name: '田地',
+    description: '每 10 秒产粮',
+    icon: '🌾',
+    cost: { food: 30, gold: 50 },
+    buildTime: 5000,
+    baseProduction: { food: 10 },
+    special: null
+  },
+  pasture: {
+    name: '牧场',
+    description: '每 10 秒产粮',
+    icon: '🐄',
+    cost: { food: 40, gold: 60 },
+    buildTime: 5000,
+    baseProduction: { food: 15 },
+    special: null
+  },
+  ironworks: {
+    name: '炼铁厂',
+    description: '每 10 秒产铁',
+    icon: '⚒️',
+    cost: { food: 35, gold: 80 },
+    buildTime: 5000,
+    baseProduction: { wood: 8 },
+    special: null
+  },
+  forge: {
+    name: '锻造厂',
+    description: '每 10 秒产金币',
+    icon: '🏭',
+    cost: { food: 45, gold: 120 },
+    buildTime: 5000,
+    baseProduction: { gold: 8 },
+    special: null
+  }
+};
+
 const gameState = {
   map: [],
   resources: [],
@@ -81,7 +129,10 @@ function getGameStateForClient(playerId) {
       y: player.y,
       color: player.color,
       resources: player.resources,
-      troops: player.troops
+      troops: player.troops,
+      canRecruit: player.canRecruit,
+      buildings: player.buildings,
+      buildingQueue: player.buildingQueue
     };
   });
 
@@ -160,6 +211,26 @@ io.on('connection', (socket) => {
   const color = PLAYER_COLORS[gameState.players.size % PLAYER_COLORS.length];
   const position = getRandomPosition();
 
+  const cityBuildings = {};
+  for (let gx = 0; gx < 3; gx++) {
+    for (let gy = 0; gy < 3; gy++) {
+      const key = `${gx},${gy}`;
+      if (gx === 1 && gy === 1) {
+        cityBuildings[key] = {
+          type: 'castle',
+          name: '主城府',
+          icon: '🏰',
+          level: 1,
+          gridX: gx,
+          gridY: gy,
+          status: 'built'
+        };
+      } else {
+        cityBuildings[key] = null;
+      }
+    }
+  }
+
   const player = {
     id: playerId,
     socketId: socket.id,
@@ -175,7 +246,11 @@ io.on('connection', (socket) => {
     troops: {
       infantry: 50,
       cavalry: 20
-    }
+    },
+    buildings: cityBuildings,
+    buildingQueue: [],
+    canRecruit: false,
+    lastResourceTick: Date.now()
   };
 
   gameState.players.set(playerId, player);
@@ -196,6 +271,10 @@ io.on('connection', (socket) => {
     const player = gameState.players.get(playerId);
     if (!player) return;
 
+    if (!player.canRecruit) {
+      return;
+    }
+
     const { type, count } = data;
     if (type === 'infantry') {
       const cost = count * 10;
@@ -206,7 +285,8 @@ io.on('connection', (socket) => {
         io.emit('playerUpdated', {
           id: playerId,
           resources: player.resources,
-          troops: player.troops
+          troops: player.troops,
+          canRecruit: player.canRecruit
         });
       }
     } else if (type === 'cavalry') {
@@ -218,10 +298,125 @@ io.on('connection', (socket) => {
         io.emit('playerUpdated', {
           id: playerId,
           resources: player.resources,
-          troops: player.troops
+          troops: player.troops,
+          canRecruit: player.canRecruit
         });
       }
     }
+  });
+
+  socket.on('startBuilding', (data) => {
+    const player = gameState.players.get(playerId);
+    if (!player) return;
+
+    const { gridX, gridY, buildingType } = data;
+    const buildingInfo = BUILDING_TYPES[buildingType];
+    if (!buildingInfo) return;
+
+    const gridKey = `${gridX},${gridY}`;
+    if (player.buildings[gridKey] !== null) return;
+
+    const costFood = buildingInfo.cost.food;
+    const costGold = buildingInfo.cost.gold;
+
+    if (player.resources.food < costFood || player.resources.gold < costGold) {
+      return;
+    }
+
+    player.resources.food -= costFood;
+    player.resources.gold -= costGold;
+
+    const buildTask = {
+      id: `build_${Date.now()}`,
+      type: buildingType,
+      name: buildingInfo.name,
+      icon: buildingInfo.icon,
+      gridX: gridX,
+      gridY: gridY,
+      level: 1,
+      startTime: Date.now(),
+      buildTime: buildingInfo.buildTime,
+      status: 'building'
+    };
+
+    player.buildingQueue.push(buildTask);
+
+    player.buildings[gridKey] = {
+      type: buildingType,
+      name: buildingInfo.name,
+      icon: buildingInfo.icon,
+      level: 0,
+      gridX: gridX,
+      gridY: gridY,
+      status: 'building',
+      startTime: Date.now(),
+      buildTime: buildingInfo.buildTime
+    };
+
+    io.emit('playerUpdated', {
+      id: playerId,
+      resources: player.resources,
+      troops: player.troops,
+      canRecruit: player.canRecruit,
+      buildings: player.buildings,
+      buildingQueue: player.buildingQueue
+    });
+  });
+
+  socket.on('upgradeBuilding', (data) => {
+    const player = gameState.players.get(playerId);
+    if (!player) return;
+
+    const { gridX, gridY } = data;
+    const gridKey = `${gridX},${gridY}`;
+    const building = player.buildings[gridKey];
+
+    if (!building || building.status !== 'built' || building.type === 'castle') {
+      return;
+    }
+
+    const buildingInfo = BUILDING_TYPES[building.type];
+    if (!buildingInfo) return;
+
+    const levelMultiplier = Math.pow(2, building.level);
+    const costFood = buildingInfo.cost.food * levelMultiplier;
+    const costGold = buildingInfo.cost.gold * levelMultiplier;
+
+    if (player.resources.food < costFood || player.resources.gold < costGold) {
+      return;
+    }
+
+    player.resources.food -= costFood;
+    player.resources.gold -= costGold;
+
+    const upgradeTask = {
+      id: `upgrade_${Date.now()}`,
+      type: building.type,
+      name: building.name,
+      icon: building.icon,
+      gridX: gridX,
+      gridY: gridY,
+      level: building.level + 1,
+      isUpgrade: true,
+      startTime: Date.now(),
+      buildTime: buildingInfo.buildTime,
+      status: 'upgrading'
+    };
+
+    player.buildingQueue.push(upgradeTask);
+
+    building.status = 'upgrading';
+    building.startTime = Date.now();
+    building.buildTime = buildingInfo.buildTime;
+
+    io.emit('playerUpdated', {
+      id: playerId,
+      resources: player.resources,
+      troops: player.troops,
+      canRecruit: player.canRecruit,
+      buildings: player.buildings,
+      buildingQueue: player.buildingQueue
+    });
   });
 
   socket.on('march', (data) => {
@@ -715,6 +910,82 @@ setInterval(() => {
   scoutsToRemove.forEach(scoutId => {
     gameState.scouts.delete(scoutId);
     io.emit('scoutRemoved', scoutId);
+  });
+
+  gameState.players.forEach((player, playerId) => {
+    const now = Date.now();
+
+    const completedTasks = [];
+    player.buildingQueue.forEach((task, index) => {
+      const elapsed = now - task.startTime;
+      if (elapsed >= task.buildTime) {
+        completedTasks.push({ index, task });
+      }
+    });
+
+    for (let i = completedTasks.length - 1; i >= 0; i--) {
+      const { index, task } = completedTasks[i];
+      player.buildingQueue.splice(index, 1);
+
+      const gridKey = `${task.gridX},${task.gridY}`;
+      const building = player.buildings[gridKey];
+      if (building) {
+        building.status = 'built';
+        building.level = task.level;
+
+        const buildingInfo = BUILDING_TYPES[building.type];
+        if (buildingInfo && buildingInfo.special === 'unlockRecruit') {
+          player.canRecruit = true;
+        }
+      }
+    }
+
+    if (completedTasks.length > 0) {
+      io.emit('playerUpdated', {
+        id: playerId,
+        resources: player.resources,
+        troops: player.troops,
+        canRecruit: player.canRecruit,
+        buildings: player.buildings,
+        buildingQueue: player.buildingQueue
+      });
+    }
+
+    const elapsedSinceTick = now - player.lastResourceTick;
+    if (elapsedSinceTick >= 10000) {
+      let resourceGained = { food: 0, gold: 0, wood: 0 };
+
+      Object.values(player.buildings).forEach(building => {
+        if (!building || building.status !== 'built') return;
+
+        const buildingInfo = BUILDING_TYPES[building.type];
+        if (!buildingInfo || !buildingInfo.baseProduction) return;
+
+        const levelMultiplier = 1 + (building.level - 1) * 0.5;
+
+        Object.keys(buildingInfo.baseProduction).forEach(resourceType => {
+          const baseAmount = buildingInfo.baseProduction[resourceType];
+          const amount = Math.floor(baseAmount * levelMultiplier);
+          resourceGained[resourceType] += amount;
+        });
+      });
+
+      if (resourceGained.food > 0 || resourceGained.gold > 0 || resourceGained.wood > 0) {
+        player.resources.food += resourceGained.food;
+        player.resources.gold += resourceGained.gold;
+        player.resources.wood += resourceGained.wood;
+        player.lastResourceTick = now;
+
+        io.emit('playerUpdated', {
+          id: playerId,
+          resources: player.resources,
+          troops: player.troops,
+          canRecruit: player.canRecruit
+        });
+      } else {
+        player.lastResourceTick = now;
+      }
+    }
   });
 }, 100);
 

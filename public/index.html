@@ -502,6 +502,393 @@
         .zoom-btn:hover {
             background: rgba(78, 205, 196, 0.3);
         }
+
+        #city-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 400;
+        }
+
+        #city-overlay.show {
+            display: flex;
+        }
+
+        .city-container {
+            background: linear-gradient(135deg, rgba(20, 25, 35, 0.98), rgba(30, 35, 50, 0.98));
+            border: 2px solid rgba(78, 205, 196, 0.5);
+            border-radius: 24px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+
+        .city-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .city-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+
+        .close-city-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .close-city-btn:hover {
+            background: rgba(255, 100, 100, 0.3);
+            border-color: rgba(255, 100, 100, 0.5);
+        }
+
+        .city-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 120px);
+            grid-template-rows: repeat(3, 120px);
+            gap: 10px;
+        }
+
+        .city-cell {
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .city-cell:hover {
+            background: rgba(78, 205, 196, 0.15);
+            border-color: rgba(78, 205, 196, 0.5);
+        }
+
+        .city-cell.castle {
+            background: linear-gradient(135deg, rgba(78, 205, 196, 0.2), rgba(69, 183, 209, 0.2));
+            border-color: rgba(78, 205, 196, 0.6);
+            cursor: default;
+        }
+
+        .city-cell.has-building {
+            background: rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+        }
+
+        .city-cell.has-building:hover {
+            background: rgba(78, 205, 196, 0.2);
+        }
+
+        .building-icon {
+            font-size: 40px;
+            margin-bottom: 4px;
+        }
+
+        .building-name {
+            font-size: 12px;
+            color: #aaa;
+            text-align: center;
+        }
+
+        .building-level {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(78, 205, 196, 0.8);
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .building-progress {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .building-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecdc4, #45b7d1);
+            transition: width 0.1s linear;
+        }
+
+        .building-status {
+            position: absolute;
+            bottom: 8px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 10px;
+            color: #4ecdc4;
+        }
+
+        .add-building-icon {
+            font-size: 36px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .add-building-text {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.3);
+            margin-top: 4px;
+        }
+
+        .building-tooltip {
+            position: absolute;
+            background: rgba(20, 25, 35, 0.98);
+            border: 1px solid rgba(78, 205, 196, 0.5);
+            border-radius: 12px;
+            padding: 16px;
+            z-index: 500;
+            min-width: 180px;
+            pointer-events: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .building-tooltip-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #4ecdc4;
+            margin-bottom: 8px;
+        }
+
+        .building-tooltip-info {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 12px;
+        }
+
+        .building-tooltip-production {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #ffd93d;
+        }
+
+        #build-menu {
+            position: fixed;
+            background: rgba(20, 25, 35, 0.98);
+            border: 2px solid rgba(78, 205, 196, 0.5);
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 500;
+            display: none;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        #build-menu.show {
+            display: block;
+        }
+
+        .build-menu-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #4ecdc4;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .build-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .build-option {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .build-option:hover:not(.disabled) {
+            background: rgba(78, 205, 196, 0.15);
+            border-color: rgba(78, 205, 196, 0.5);
+        }
+
+        .build-option.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .build-option-icon {
+            font-size: 28px;
+        }
+
+        .build-option-info {
+            flex: 1;
+        }
+
+        .build-option-name {
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 2px;
+        }
+
+        .build-option-desc {
+            font-size: 11px;
+            color: #888;
+        }
+
+        .build-option-cost {
+            font-size: 12px;
+            color: #ffd93d;
+            text-align: right;
+        }
+
+        .upgrade-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 600;
+        }
+
+        .upgrade-modal.show {
+            display: flex;
+        }
+
+        .upgrade-content {
+            background: linear-gradient(135deg, rgba(20, 25, 35, 0.98), rgba(30, 35, 50, 0.98));
+            border: 2px solid rgba(78, 205, 196, 0.5);
+            border-radius: 20px;
+            padding: 30px;
+            min-width: 320px;
+        }
+
+        .upgrade-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .upgrade-icon {
+            font-size: 48px;
+        }
+
+        .upgrade-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+
+        .upgrade-info {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .upgrade-info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .upgrade-info-row:last-child {
+            border-bottom: none;
+        }
+
+        .upgrade-info-label {
+            color: #888;
+            font-size: 13px;
+        }
+
+        .upgrade-info-value {
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .upgrade-info-value.positive {
+            color: #4ade80;
+        }
+
+        .upgrade-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .upgrade-btn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 10px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .upgrade-btn.cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .upgrade-btn.confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .upgrade-btn.confirm:hover {
+            transform: translateY(-2px);
+        }
+
+        .upgrade-btn.cancel:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .recruit-btn.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        .recruit-btn.disabled:hover {
+            transform: none !important;
+            box-shadow: none !important;
+        }
     </style>
 </head>
 <body>
@@ -641,10 +1028,92 @@
 
         <div id="battle-notification"></div>
         <div id="tooltip"></div>
+
+        <div id="city-overlay">
+            <div class="city-container">
+                <div class="city-header">
+                    <div class="city-title">🏰 我的城堡</div>
+                    <button class="close-city-btn" onclick="closeCityView()">✕</button>
+                </div>
+                <div class="city-grid" id="city-grid">
+                </div>
+            </div>
+        </div>
+
+        <div id="build-menu">
+            <div class="build-menu-title">选择建筑</div>
+            <div class="build-options" id="build-options">
+            </div>
+        </div>
+
+        <div class="upgrade-modal" id="upgrade-modal">
+            <div class="upgrade-content">
+                <div class="upgrade-header">
+                    <span class="upgrade-icon" id="upgrade-icon">🌾</span>
+                    <div>
+                        <div class="upgrade-title" id="upgrade-title">升级建筑</div>
+                    </div>
+                </div>
+                <div class="upgrade-info" id="upgrade-info">
+                </div>
+                <div class="upgrade-buttons">
+                    <button class="upgrade-btn cancel" onclick="closeUpgradeModal()">取消</button>
+                    <button class="upgrade-btn confirm" onclick="confirmUpgrade()">确认升级</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const socket = io();
+
+        const BUILDING_TYPES_CLIENT = {
+            barracks: {
+                name: '兵营',
+                description: '解锁招兵功能',
+                icon: '⚔️',
+                cost: { food: 50, gold: 100 },
+                buildTime: 5000,
+                baseProduction: {},
+                special: 'unlockRecruit'
+            },
+            farm: {
+                name: '田地',
+                description: '每 10 秒产粮',
+                icon: '🌾',
+                cost: { food: 30, gold: 50 },
+                buildTime: 5000,
+                baseProduction: { food: 10 },
+                special: null
+            },
+            pasture: {
+                name: '牧场',
+                description: '每 10 秒产粮',
+                icon: '🐄',
+                cost: { food: 40, gold: 60 },
+                buildTime: 5000,
+                baseProduction: { food: 15 },
+                special: null
+            },
+            ironworks: {
+                name: '炼铁厂',
+                description: '每 10 秒产铁',
+                icon: '⚒️',
+                cost: { food: 35, gold: 80 },
+                buildTime: 5000,
+                baseProduction: { wood: 8 },
+                special: null
+            },
+            forge: {
+                name: '锻造厂',
+                description: '每 10 秒产金币',
+                icon: '🏭',
+                cost: { food: 45, gold: 120 },
+                buildTime: 5000,
+                baseProduction: { gold: 8 },
+                special: null
+            }
+        };
         
         let gameState = {
             mapSize: 50,
@@ -653,8 +1122,14 @@
             armies: {},
             scouts: {},
             markers: {},
-            myId: null
+            myId: null,
+            canRecruit: false,
+            buildings: {},
+            buildingQueue: []
         };
+
+        let selectedBuildGrid = null;
+        let selectedUpgradeBuilding = null;
 
         let canvas, ctx;
         let cellSize = 30;
@@ -719,6 +1194,15 @@
             
             const myPlayer = gameState.players[gameState.myId];
             if (myPlayer) {
+                if (myPlayer.canRecruit !== undefined) {
+                    gameState.canRecruit = myPlayer.canRecruit;
+                }
+                if (myPlayer.buildings) {
+                    gameState.buildings = myPlayer.buildings;
+                }
+                if (myPlayer.buildingQueue) {
+                    gameState.buildingQueue = myPlayer.buildingQueue;
+                }
                 updatePlayerPanel(myPlayer);
                 centerOnPlayer(myPlayer);
             }
@@ -738,7 +1222,21 @@
                 gameState.players[data.id].troops = data.troops;
                 
                 if (data.id === gameState.myId) {
+                    if (data.canRecruit !== undefined) {
+                        gameState.canRecruit = data.canRecruit;
+                    }
+                    if (data.buildings) {
+                        gameState.buildings = data.buildings;
+                    }
+                    if (data.buildingQueue) {
+                        gameState.buildingQueue = data.buildingQueue;
+                    }
                     updatePlayerPanel(gameState.players[data.id]);
+                    
+                    const cityOverlay = document.getElementById('city-overlay');
+                    if (cityOverlay.classList.contains('show')) {
+                        renderCityGrid();
+                    }
                 }
             }
         }
@@ -848,6 +1346,15 @@
             document.getElementById('troops-value').textContent = player.troops.infantry + player.troops.cavalry;
             document.getElementById('infantry-value').textContent = player.troops.infantry;
             document.getElementById('cavalry-value').textContent = player.troops.cavalry;
+
+            const recruitBtns = document.querySelectorAll('.recruit-btn');
+            recruitBtns.forEach(btn => {
+                if (gameState.canRecruit) {
+                    btn.classList.remove('disabled');
+                } else {
+                    btn.classList.add('disabled');
+                }
+            });
         }
 
         function getTargetName(x, y) {
@@ -1057,6 +1564,17 @@
             animationTime += 0.05;
             render();
             updateArmyBar();
+            
+            const cityOverlay = document.getElementById('city-overlay');
+            if (cityOverlay.classList.contains('show')) {
+                const hasBuildingInProgress = Object.values(gameState.buildings).some(b => 
+                    b && (b.status === 'building' || b.status === 'upgrading')
+                );
+                if (hasBuildingInProgress) {
+                    renderCityGrid();
+                }
+            }
+            
             requestAnimationFrame(gameLoop);
         }
 
@@ -1755,6 +2273,7 @@
                 if (myPlayer && gridX === myPlayer.x && gridY === myPlayer.y) {
                     selectedCell = { x: gridX, y: gridY };
                     hideRadialMenu();
+                    openCityView();
                     return;
                 }
                 
@@ -1893,6 +2412,9 @@
         }
 
         function recruit(type) {
+            if (!gameState.canRecruit) {
+                return;
+            }
             const count = 10;
             socket.emit('recruit', { type, count });
         }
@@ -1922,6 +2444,292 @@
                 centerOnPlayer(myPlayer);
             }
         }
+
+        function openCityView() {
+            const overlay = document.getElementById('city-overlay');
+            overlay.classList.add('show');
+            renderCityGrid();
+            hideBuildMenu();
+        }
+
+        function closeCityView() {
+            const overlay = document.getElementById('city-overlay');
+            overlay.classList.remove('show');
+            hideBuildMenu();
+            closeUpgradeModal();
+        }
+
+        function renderCityGrid() {
+            const gridContainer = document.getElementById('city-grid');
+            gridContainer.innerHTML = '';
+
+            const myPlayer = gameState.players[gameState.myId];
+            const buildings = gameState.buildings;
+
+            for (let gy = 0; gy < 3; gy++) {
+                for (let gx = 0; gx < 3; gx++) {
+                    const key = `${gx},${gy}`;
+                    const building = buildings[key];
+                    
+                    const cell = document.createElement('div');
+                    cell.className = 'city-cell';
+                    cell.dataset.gridX = gx;
+                    cell.dataset.gridY = gy;
+
+                    if (building && building.type === 'castle') {
+                        cell.classList.add('castle');
+                        cell.innerHTML = `
+                            <span class="building-icon">🏰</span>
+                            <span class="building-name">${building.name}</span>
+                            <span class="building-level">Lv.${building.level}</span>
+                        `;
+                    } else if (building) {
+                        cell.classList.add('has-building');
+                        
+                        let statusHtml = '';
+                        let progressHtml = '';
+                        
+                        if (building.status === 'building' || building.status === 'upgrading') {
+                            const elapsed = Date.now() - building.startTime;
+                            const progress = Math.min(100, (elapsed / building.buildTime) * 100);
+                            const remaining = Math.max(0, (building.buildTime - elapsed) / 1000);
+                            
+                            progressHtml = `
+                                <div class="building-progress">
+                                    <div class="building-progress-bar" style="width: ${progress}%"></div>
+                                </div>
+                            `;
+                            statusHtml = `<span class="building-status">${building.status === 'building' ? '建造中' : '升级中'} ${remaining.toFixed(1)}秒</span>`;
+                        }
+
+                        const buildingInfo = BUILDING_TYPES_CLIENT[building.type];
+                        let productionText = '';
+                        if (buildingInfo && Object.keys(buildingInfo.baseProduction).length > 0) {
+                            const levelMultiplier = 1 + (building.level - 1) * 0.5;
+                            const productions = [];
+                            Object.keys(buildingInfo.baseProduction).forEach(res => {
+                                const baseAmount = buildingInfo.baseProduction[res];
+                                const amount = Math.floor(baseAmount * levelMultiplier);
+                                const icon = res === 'food' ? '🌾' : res === 'gold' ? '🪙' : '🪵';
+                                productions.push(`${icon}+${amount}/10秒`);
+                            });
+                            productionText = productions.join(' ');
+                        }
+
+                        cell.innerHTML = `
+                            <span class="building-icon">${building.icon}</span>
+                            <span class="building-name">${building.name}</span>
+                            ${building.level > 0 ? `<span class="building-level">Lv.${building.level}</span>` : ''}
+                            ${progressHtml}
+                            ${statusHtml}
+                        `;
+
+                        if (building.status === 'built' && building.type !== 'castle') {
+                            cell.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                showUpgradeModal(gx, gy, building);
+                            });
+
+                            cell.addEventListener('mouseenter', (e) => {
+                                if (productionText) {
+                                    cell.title = `${building.name} Lv.${building.level} - ${productionText}`;
+                                }
+                            });
+                        }
+                    } else {
+                        cell.innerHTML = `
+                            <span class="add-building-icon">+</span>
+                            <span class="add-building-text">点击建造</span>
+                        `;
+                        cell.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            showBuildMenu(e.clientX, e.clientY, gx, gy);
+                        });
+                    }
+
+                    gridContainer.appendChild(cell);
+                }
+            }
+        }
+
+        function showBuildMenu(x, y, gridX, gridY) {
+            selectedBuildGrid = { x: gridX, y: gridY };
+            
+            const menu = document.getElementById('build-menu');
+            const optionsContainer = document.getElementById('build-options');
+            
+            const myPlayer = gameState.players[gameState.myId];
+            const resources = myPlayer ? myPlayer.resources : { food: 0, gold: 0, wood: 0 };
+
+            optionsContainer.innerHTML = '';
+
+            Object.keys(BUILDING_TYPES_CLIENT).forEach(type => {
+                const info = BUILDING_TYPES_CLIENT[type];
+                const canAfford = resources.food >= info.cost.food && resources.gold >= info.cost.gold;
+                
+                const option = document.createElement('div');
+                option.className = `build-option ${canAfford ? '' : 'disabled'}`;
+                option.innerHTML = `
+                    <span class="build-option-icon">${info.icon}</span>
+                    <div class="build-option-info">
+                        <div class="build-option-name">${info.name}</div>
+                        <div class="build-option-desc">${info.description}</div>
+                    </div>
+                    <div class="build-option-cost">
+                        <div>🌾 ${info.cost.food}</div>
+                        <div>🪙 ${info.cost.gold}</div>
+                    </div>
+                `;
+
+                if (canAfford) {
+                    option.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        startBuilding(type);
+                    });
+                }
+
+                optionsContainer.appendChild(option);
+            });
+
+            menu.style.left = `${x - 120}px`;
+            menu.style.top = `${y + 10}px`;
+            menu.classList.add('show');
+
+            setTimeout(() => {
+                const rect = menu.getBoundingClientRect();
+                if (rect.right > window.innerWidth) {
+                    menu.style.left = `${window.innerWidth - rect.width - 20}px`;
+                }
+                if (rect.bottom > window.innerHeight) {
+                    menu.style.top = `${y - rect.height - 10}px`;
+                }
+            }, 10);
+        }
+
+        function hideBuildMenu() {
+            const menu = document.getElementById('build-menu');
+            menu.classList.remove('show');
+            selectedBuildGrid = null;
+        }
+
+        function startBuilding(buildingType) {
+            if (!selectedBuildGrid) return;
+            
+            socket.emit('startBuilding', {
+                gridX: selectedBuildGrid.x,
+                gridY: selectedBuildGrid.y,
+                buildingType: buildingType
+            });
+            
+            hideBuildMenu();
+        }
+
+        function showUpgradeModal(gridX, gridY, building) {
+            selectedUpgradeBuilding = { gridX, gridY, building };
+            
+            const modal = document.getElementById('upgrade-modal');
+            const buildingInfo = BUILDING_TYPES_CLIENT[building.type];
+            
+            if (!buildingInfo) return;
+
+            document.getElementById('upgrade-icon').textContent = building.icon;
+            document.getElementById('upgrade-title').textContent = `升级 ${building.name}`;
+
+            const levelMultiplier = Math.pow(2, building.level);
+            const costFood = buildingInfo.cost.food * levelMultiplier;
+            const costGold = buildingInfo.cost.gold * levelMultiplier;
+            
+            const currentMultiplier = 1 + (building.level - 1) * 0.5;
+            const nextMultiplier = 1 + building.level * 0.5;
+
+            let currentProduction = '';
+            let nextProduction = '';
+            if (Object.keys(buildingInfo.baseProduction).length > 0) {
+                const currentProds = [];
+                const nextProds = [];
+                Object.keys(buildingInfo.baseProduction).forEach(res => {
+                    const baseAmount = buildingInfo.baseProduction[res];
+                    const currentAmount = Math.floor(baseAmount * currentMultiplier);
+                    const nextAmount = Math.floor(baseAmount * nextMultiplier);
+                    const icon = res === 'food' ? '🌾' : res === 'gold' ? '🪙' : '🪵';
+                    currentProds.push(`${icon}+${currentAmount}/10秒`);
+                    nextProds.push(`${icon}+${nextAmount}/10秒`);
+                });
+                currentProduction = currentProds.join(' ');
+                nextProduction = nextProds.join(' ');
+            }
+
+            const myPlayer = gameState.players[gameState.myId];
+            const canAfford = myPlayer && 
+                myPlayer.resources.food >= costFood && 
+                myPlayer.resources.gold >= costGold;
+
+            const infoHtml = `
+                <div class="upgrade-info-row">
+                    <span class="upgrade-info-label">当前等级</span>
+                    <span class="upgrade-info-value">Lv.${building.level}</span>
+                </div>
+                <div class="upgrade-info-row">
+                    <span class="upgrade-info-label">升级后</span>
+                    <span class="upgrade-info-value positive">Lv.${building.level + 1}</span>
+                </div>
+                ${currentProduction ? `
+                <div class="upgrade-info-row">
+                    <span class="upgrade-info-label">当前产出</span>
+                    <span class="upgrade-info-value">${currentProduction}</span>
+                </div>
+                <div class="upgrade-info-row">
+                    <span class="upgrade-info-label">升级后产出</span>
+                    <span class="upgrade-info-value positive">${nextProduction} (+50%)</span>
+                </div>
+                ` : ''}
+                <div class="upgrade-info-row">
+                    <span class="upgrade-info-label">升级消耗</span>
+                    <span class="upgrade-info-value">🌾${costFood} 🪙${costGold}</span>
+                </div>
+            `;
+
+            document.getElementById('upgrade-info').innerHTML = infoHtml;
+
+            const confirmBtn = modal.querySelector('.upgrade-btn.confirm');
+            if (canAfford) {
+                confirmBtn.style.opacity = '1';
+                confirmBtn.style.pointerEvents = 'auto';
+            } else {
+                confirmBtn.style.opacity = '0.4';
+                confirmBtn.style.pointerEvents = 'none';
+            }
+
+            modal.classList.add('show');
+        }
+
+        function closeUpgradeModal() {
+            const modal = document.getElementById('upgrade-modal');
+            modal.classList.remove('show');
+            selectedUpgradeBuilding = null;
+        }
+
+        function confirmUpgrade() {
+            if (!selectedUpgradeBuilding) return;
+            
+            socket.emit('upgradeBuilding', {
+                gridX: selectedUpgradeBuilding.gridX,
+                gridY: selectedUpgradeBuilding.gridY
+            });
+            
+            closeUpgradeModal();
+        }
+
+        document.addEventListener('click', (e) => {
+            const buildMenu = document.getElementById('build-menu');
+            const cityOverlay = document.getElementById('city-overlay');
+            
+            if (buildMenu.classList.contains('show')) {
+                if (!buildMenu.contains(e.target)) {
+                    hideBuildMenu();
+                }
+            }
+        });
 
         init();
     </script>
