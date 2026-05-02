@@ -167,6 +167,10 @@
             background: rgba(255, 255, 255, 0.08);
         }
 
+        .army-card.scout {
+            border-left: 3px solid #ffc107;
+        }
+
         .army-card-header {
             display: flex;
             justify-content: space-between;
@@ -211,6 +215,10 @@
             background: linear-gradient(90deg, #4ecdc4, #45b7d1);
             border-radius: 3px;
             transition: width 0.1s linear;
+        }
+
+        .progress-bar.scout {
+            background: linear-gradient(90deg, #ffc107, #ff9800);
         }
 
         #radial-menu {
@@ -382,6 +390,81 @@
             100% { transform: translateX(-50%) translateY(-50%) scale(1); }
         }
 
+        #scout-report-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 250;
+        }
+
+        #scout-report-modal.show {
+            display: flex;
+        }
+
+        .scout-report-content {
+            background: rgba(20, 25, 35, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid #ffc107;
+            border-radius: 16px;
+            padding: 24px;
+            min-width: 320px;
+            max-width: 400px;
+        }
+
+        .scout-report-header {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #ffc107;
+            text-align: center;
+        }
+
+        .scout-report-info {
+            margin-bottom: 16px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+
+        .scout-report-label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 4px;
+        }
+
+        .scout-report-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .scout-report-resources {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .scout-report-resource {
+            text-align: center;
+        }
+
+        .scout-report-resource-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .scout-report-resource-value {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #ffd93d;
+        }
+
         #tooltip {
             position: absolute;
             background: rgba(20, 25, 35, 0.95);
@@ -442,6 +525,14 @@
                     <span>金币</span>
                 </div>
                 <span class="resource-value" id="gold-value">100</span>
+            </div>
+            
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">🪵</span>
+                    <span>木材</span>
+                </div>
+                <span class="resource-value" id="wood-value">100</span>
             </div>
             
             <div class="resource-row">
@@ -538,6 +629,16 @@
             </div>
         </div>
 
+        <div id="scout-report-modal">
+            <div class="scout-report-content">
+                <div class="scout-report-header">🔍 侦查报告</div>
+                <div id="scout-report-details"></div>
+                <div class="modal-buttons">
+                    <button class="modal-btn confirm" onclick="closeScoutReport()">确认</button>
+                </div>
+            </div>
+        </div>
+
         <div id="battle-notification"></div>
         <div id="tooltip"></div>
     </div>
@@ -550,6 +651,8 @@
             resources: [],
             players: {},
             armies: {},
+            scouts: {},
+            markers: {},
             myId: null
         };
 
@@ -581,8 +684,6 @@
             canvas.addEventListener('click', onClick);
             canvas.addEventListener('contextmenu', (e) => e.preventDefault());
             
-            document.addEventListener('click', onDocumentClick);
-            
             socket.on('gameState', handleGameState);
             socket.on('playerJoined', handlePlayerJoined);
             socket.on('playerLeft', handlePlayerLeft);
@@ -590,6 +691,12 @@
             socket.on('armyMoved', handleArmyMoved);
             socket.on('armyUpdated', handleArmyUpdated);
             socket.on('armyRemoved', handleArmyRemoved);
+            socket.on('scoutSent', handleScoutSent);
+            socket.on('scoutUpdated', handleScoutUpdated);
+            socket.on('scoutRemoved', handleScoutRemoved);
+            socket.on('scoutReport', handleScoutReport);
+            socket.on('markerPlaced', handleMarkerPlaced);
+            socket.on('markerRemoved', handleMarkerRemoved);
             socket.on('battleResult', handleBattleResult);
             
             gameLoop();
@@ -605,6 +712,8 @@
             gameState.resources = data.resources;
             gameState.players = data.players;
             gameState.armies = data.armies;
+            gameState.scouts = data.scouts;
+            gameState.markers = data.markers || {};
             gameState.myId = data.myId;
             
             const myPlayer = gameState.players[gameState.myId];
@@ -650,6 +759,36 @@
             updateArmyBar();
         }
 
+        function handleScoutSent(scout) {
+            gameState.scouts[scout.id] = scout;
+            updateArmyBar();
+        }
+
+        function handleScoutUpdated(data) {
+            if (gameState.scouts[data.id]) {
+                gameState.scouts[data.id].currentX = data.currentX;
+                gameState.scouts[data.id].currentY = data.currentY;
+                gameState.scouts[data.id].isReturning = data.isReturning;
+            }
+        }
+
+        function handleScoutRemoved(scoutId) {
+            delete gameState.scouts[scoutId];
+            updateArmyBar();
+        }
+
+        function handleScoutReport(data) {
+            showScoutReport(data);
+        }
+
+        function handleMarkerPlaced(marker) {
+            gameState.markers[marker.id] = marker;
+        }
+
+        function handleMarkerRemoved(markerId) {
+            delete gameState.markers[markerId];
+        }
+
         function handleBattleResult(data) {
             showBattleNotification(data.message);
         }
@@ -658,27 +797,28 @@
             document.getElementById('player-name').textContent = player.name;
             document.getElementById('food-value').textContent = Math.floor(player.resources.food);
             document.getElementById('gold-value').textContent = Math.floor(player.resources.gold);
+            document.getElementById('wood-value').textContent = Math.floor(player.resources.wood);
             document.getElementById('troops-value').textContent = player.troops.infantry + player.troops.cavalry;
             document.getElementById('infantry-value').textContent = player.troops.infantry;
             document.getElementById('cavalry-value').textContent = player.troops.cavalry;
         }
 
-        function getTargetName(army) {
+        function getTargetName(x, y) {
             const resource = gameState.resources.find(r => 
-                Math.abs(r.x - army.targetX) < 0.5 && Math.abs(r.y - army.targetY) < 0.5
+                Math.abs(r.x - x) < 0.5 && Math.abs(r.y - y) < 0.5
             );
             if (resource) {
                 return resource.name;
             }
             
             const targetPlayer = Object.values(gameState.players).find(p => 
-                Math.abs(p.x - army.targetX) < 0.5 && Math.abs(p.y - army.targetY) < 0.5
+                Math.abs(p.x - x) < 0.5 && Math.abs(p.y - y) < 0.5
             );
             if (targetPlayer) {
                 return targetPlayer.name;
             }
             
-            return `(${Math.round(army.targetX)}, ${Math.round(army.targetY)})`;
+            return `(${Math.round(x)}, ${Math.round(y)})`;
         }
 
         function updateArmyBar() {
@@ -686,8 +826,9 @@
             bar.innerHTML = '';
             
             const myArmies = Object.values(gameState.armies).filter(a => a.playerId === gameState.myId);
+            const myScouts = Object.values(gameState.scouts).filter(s => s.playerId === gameState.myId);
             
-            if (myArmies.length === 0) {
+            if (myArmies.length === 0 && myScouts.length === 0) {
                 bar.innerHTML = '<div style="color: #666; padding: 10px 20px;">暂无出征部队</div>';
                 return;
             }
@@ -703,7 +844,7 @@
                 const minutes = Math.floor(remaining / 60);
                 const seconds = Math.floor(remaining % 60);
                 
-                const targetName = getTargetName(army);
+                const targetName = getTargetName(army.targetX, army.targetY);
                 
                 card.innerHTML = `
                     <div class="army-card-header">
@@ -721,6 +862,93 @@
                 
                 bar.appendChild(card);
             });
+
+            myScouts.forEach(scout => {
+                const card = document.createElement('div');
+                card.className = 'army-card scout';
+                
+                const elapsed = Date.now() - scout.startTime;
+                const totalTime = scout.estimatedTime;
+                const progress = Math.min(100, (elapsed / totalTime) * 100);
+                const remaining = Math.max(0, (totalTime - elapsed) / 1000);
+                const minutes = Math.floor(remaining / 60);
+                const seconds = Math.floor(remaining % 60);
+                
+                const targetName = getTargetName(scout.targetX, scout.targetY);
+                const status = scout.isReturning ? '返回中' : '侦查中';
+                
+                card.innerHTML = `
+                    <div class="army-card-header">
+                        <span class="army-card-title" title="${targetName}">🔍 ${status}: ${targetName}</span>
+                        <span class="army-card-timer">${minutes}:${seconds.toString().padStart(2, '0')}</span>
+                    </div>
+                    <div class="army-card-info">
+                        <span>🗡️ 1 探子</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar scout" style="width: ${progress}%"></div>
+                    </div>
+                `;
+                
+                bar.appendChild(card);
+            });
+        }
+
+        function showScoutReport(data) {
+            const modal = document.getElementById('scout-report-modal');
+            const details = document.getElementById('scout-report-details');
+            
+            let html = '';
+            
+            if (data.info.type === 'player') {
+                html = `
+                    <div class="scout-report-info">
+                        <div class="scout-report-label">目标</div>
+                        <div class="scout-report-value">${data.info.name}</div>
+                    </div>
+                    <div class="scout-report-info">
+                        <div class="scout-report-label">兵力</div>
+                        <div class="scout-report-value">
+                            🗡️ 步兵: ${data.info.troops.infantry} | 🐎 骑兵: ${data.info.troops.cavalry}
+                        </div>
+                    </div>
+                    <div class="scout-report-resources">
+                        <div class="scout-report-resource">
+                            <div class="scout-report-resource-icon">🪙</div>
+                            <div class="scout-report-resource-value">${Math.floor(data.info.resources.gold)}</div>
+                        </div>
+                        <div class="scout-report-resource">
+                            <div class="scout-report-resource-icon">🌾</div>
+                            <div class="scout-report-resource-value">${Math.floor(data.info.resources.food)}</div>
+                        </div>
+                        <div class="scout-report-resource">
+                            <div class="scout-report-resource-icon">🪵</div>
+                            <div class="scout-report-resource-value">${Math.floor(data.info.resources.wood)}</div>
+                        </div>
+                    </div>
+                `;
+            } else if (data.info.type === 'resource') {
+                html = `
+                    <div class="scout-report-info">
+                        <div class="scout-report-label">目标</div>
+                        <div class="scout-report-value">${data.info.name}</div>
+                    </div>
+                    <div class="scout-report-info">
+                        <div class="scout-report-label">类型</div>
+                        <div class="scout-report-value">
+                            ${data.info.resourceType === 'gold' ? '金矿 (产出金币)' : 
+                              data.info.resourceType === 'farm' ? '农田 (产出粮食)' : '木厂 (产出木材)'}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            details.innerHTML = html;
+            modal.classList.add('show');
+        }
+
+        function closeScoutReport() {
+            document.getElementById('scout-report-modal').classList.remove('show');
         }
 
         function centerOnPlayer(player) {
@@ -780,12 +1008,24 @@
                 drawResource(screenX, screenY, actualCellSize, resource, isHighlighted);
             });
             
+            Object.values(gameState.markers).forEach(marker => {
+                drawMarker(marker, actualCellSize);
+            });
+            
             Object.values(gameState.armies).forEach(army => {
                 drawMarchLine(army, actualCellSize);
+            });
+
+            Object.values(gameState.scouts).forEach(scout => {
+                drawScoutLine(scout, actualCellSize);
             });
             
             Object.values(gameState.armies).forEach(army => {
                 drawArmy(army, actualCellSize);
+            });
+
+            Object.values(gameState.scouts).forEach(scout => {
+                drawScout(scout, actualCellSize);
             });
             
             Object.keys(gameState.players).forEach(playerId => {
@@ -814,6 +1054,45 @@
                 ctx.lineWidth = 2;
                 ctx.strokeRect(screenX, screenY, actualCellSize, actualCellSize);
             }
+        }
+
+        function drawMarker(marker, actualCellSize) {
+            const screenX = marker.x * actualCellSize + offsetX + actualCellSize / 2;
+            const screenY = marker.y * actualCellSize + offsetY + actualCellSize / 2;
+            const size = actualCellSize * 0.6;
+            
+            const age = (Date.now() - marker.createdAt) / 30000;
+            const alpha = Math.max(0.3, 1 - age);
+            
+            ctx.globalAlpha = alpha;
+            
+            ctx.strokeStyle = '#888';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(screenX, screenY + size * 0.4);
+            ctx.lineTo(screenX, screenY - size * 0.5);
+            ctx.stroke();
+            
+            const player = gameState.players[marker.playerId];
+            const color = player ? player.color : '#ff6b6b';
+            
+            const flagWave = Math.sin(animationTime * 3) * 3;
+            
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(screenX, screenY - size * 0.5);
+            ctx.quadraticCurveTo(
+                screenX + size * 0.3 + flagWave, screenY - size * 0.4,
+                screenX + size * 0.35 + flagWave, screenY - size * 0.25
+            );
+            ctx.quadraticCurveTo(
+                screenX + size * 0.3 + flagWave, screenY - size * 0.1,
+                screenX, screenY - size * 0.15
+            );
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.globalAlpha = 1;
         }
 
         function drawResource(screenX, screenY, actualCellSize, resource, isHighlighted) {
@@ -988,6 +1267,24 @@
             ctx.fill();
         }
 
+        function drawScoutLine(scout, actualCellSize) {
+            const startX = scout.startX * actualCellSize + offsetX + actualCellSize / 2;
+            const startY = scout.startY * actualCellSize + offsetY + actualCellSize / 2;
+            const endX = scout.targetX * actualCellSize + offsetX + actualCellSize / 2;
+            const endY = scout.targetY * actualCellSize + offsetY + actualCellSize / 2;
+            
+            ctx.strokeStyle = scout.isReturning ? '#4ecdc4' : '#ffc107';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 6]);
+            ctx.lineDashOffset = -animationTime * 50;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+        }
+
         function drawCastle(screenX, screenY, actualCellSize, player, isMe, isHighlighted) {
             const centerX = screenX + actualCellSize / 2;
             const centerY = screenY + actualCellSize / 2;
@@ -1141,12 +1438,6 @@
             
             const hasInfantry = army.troops.infantry > 0;
             const hasCavalry = army.troops.cavalry > 0;
-            const baseType = hasCavalry ? 'cavalry' : 'infantry';
-            
-            const infantryColor = '#696969';
-            const cavalryColor = '#8B4513';
-            
-            ctx.globalAlpha = alpha;
             
             const unitSize = actualCellSize * 0.12 * scale;
             const spacing = unitSize * 1.5;
@@ -1159,19 +1450,18 @@
                 [spacing * 0.8, spacing * 0.4]
             ];
             
+            ctx.globalAlpha = alpha;
+            
             positions.forEach(([dx, dy], index) => {
                 const x = screenX + dx;
                 const y = screenY + dy;
                 
-                let unitColor;
+                let isCavalryUnit;
                 if (hasCavalry && hasInfantry) {
-                    unitColor = index === 0 ? cavalryColor : infantryColor;
+                    isCavalryUnit = index === 0;
                 } else {
-                    unitColor = baseType === 'cavalry' ? cavalryColor : infantryColor;
+                    isCavalryUnit = hasCavalry;
                 }
-                
-                const isCavalryUnit = (hasCavalry && hasInfantry && index === 0) || 
-                                      (hasCavalry && !hasInfantry);
                 
                 if (isCavalryUnit) {
                     drawCavalryUnit(x, y, unitSize, playerColor, direction);
@@ -1181,6 +1471,29 @@
             });
             
             ctx.globalAlpha = 1;
+        }
+
+        function drawScout(scout, actualCellSize) {
+            const screenX = scout.currentX * actualCellSize + offsetX + actualCellSize / 2;
+            const screenY = scout.currentY * actualCellSize + offsetY + actualCellSize / 2;
+            
+            const size = actualCellSize * 0.08;
+            
+            ctx.fillStyle = scout.isReturning ? '#4ecdc4' : '#ffc107';
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, size, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            
+            const pulseScale = 1 + Math.sin(animationTime * 4) * 0.3;
+            ctx.strokeStyle = scout.isReturning ? 'rgba(78, 205, 196, 0.5)' : 'rgba(255, 193, 7, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, size * pulseScale, 0, Math.PI * 2);
+            ctx.stroke();
         }
 
         function drawInfantryUnit(x, y, size, playerColor, direction) {
@@ -1203,7 +1516,6 @@
             ctx.arc(x, y - size * 0.35, size * 0.3, Math.PI, Math.PI * 2);
             ctx.fill();
             
-            ctx.fillStyle = '#8B8B8B';
             const weaponX = x + Math.cos(direction) * size * 1.1;
             const weaponY = y + Math.sin(direction) * size * 1.1 - size * 0.2;
             
@@ -1348,20 +1660,12 @@
                 const myPlayer = gameState.players[gameState.myId];
                 if (myPlayer && gridX === myPlayer.x && gridY === myPlayer.y) {
                     selectedCell = { x: gridX, y: gridY };
+                    hideRadialMenu();
                     return;
                 }
                 
                 selectedCell = { x: gridX, y: gridY };
                 showRadialMenu(e.clientX, e.clientY, gridX, gridY);
-            }
-        }
-
-        function onDocumentClick(e) {
-            const radialMenu = document.getElementById('radial-menu');
-            const modal = document.getElementById('troop-select-modal');
-            
-            if (!radialMenu.contains(e.target) && 
-                !e.target.closest('.radial-item')) {
             }
         }
 
@@ -1405,8 +1709,35 @@
         function selectAction(action) {
             if (action === 'march') {
                 showTroopModal();
+            } else if (action === 'scout') {
+                sendScout();
+            } else if (action === 'mark') {
+                placeMarker();
             }
             hideRadialMenu();
+        }
+
+        function sendScout() {
+            if (!targetMarchCell) return;
+            
+            const myPlayer = gameState.players[gameState.myId];
+            if (!myPlayer || myPlayer.troops.infantry < 1) {
+                return;
+            }
+            
+            socket.emit('scout', {
+                targetX: targetMarchCell.x,
+                targetY: targetMarchCell.y
+            });
+        }
+
+        function placeMarker() {
+            if (!targetMarchCell) return;
+            
+            socket.emit('mark', {
+                x: targetMarchCell.x,
+                y: targetMarchCell.y
+            });
         }
 
         function showTroopModal() {
