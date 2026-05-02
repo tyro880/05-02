@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>战略游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: #1a1a2e;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #16213e;
+        }
+
+        /* 左侧城池面板 */
+        #cityPanel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 280px;
+            background: rgba(22, 33, 62, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        #playerName {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #e94560;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+        }
+
+        .resource-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            transition: background 0.3s;
+        }
+
+        .resource-row:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .resource-icon {
+            font-size: 24px;
+        }
+
+        .resource-label {
+            flex: 1;
+            margin-left: 12px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .resource-value {
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+            font-weight: bold;
+            color: #f1c40f;
+        }
+
+        #recruitBtn {
+            width: 100%;
+            margin-top: 15px;
+            padding: 16px;
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3);
+        }
+
+        #recruitBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(233, 69, 96, 0.4);
+        }
+
+        #recruitBtn:active {
+            transform: scale(0.98);
+        }
+
+        #recruitCost {
+            text-align: center;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 8px;
+        }
+
+        /* 底部部队栏 */
+        #armyBar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            padding: 15px 20px;
+            background: rgba(22, 33, 62, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 80vw;
+            overflow-x: auto;
+        }
+
+        .army-card {
+            min-width: 180px;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .army-target {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 6px;
+        }
+
+        .army-time {
+            font-size: 14px;
+            font-weight: bold;
+            color: #f39c12;
+            margin-bottom: 4px;
+        }
+
+        .army-strength {
+            font-size: 12px;
+            color: #e74c3c;
+        }
+
+        /* 径向菜单 */
+        #radialMenu {
+            position: absolute;
+            display: none;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .radial-item {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(22, 33, 62, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            font-size: 11px;
+        }
+
+        .radial-item:hover {
+            background: rgba(233, 69, 96, 0.9);
+            border-color: #e94560;
+            transform: scale(1.1);
+        }
+
+        .radial-item-icon {
+            font-size: 20px;
+            margin-bottom: 2px;
+        }
+
+        /* 兵力选择弹窗 */
+        #marchModal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .modal-content {
+            background: rgba(22, 33, 62, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 30px;
+            width: 400px;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #e94560;
+        }
+
+        .slider-container {
+            margin-bottom: 20px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .slider-label span:last-child {
+            font-weight: bold;
+            color: #f1c40f;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #e94560;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #ff6b6b;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .modal-btn.cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .modal-btn.confirm {
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            color: white;
+        }
+
+        .modal-btn:hover {
+            transform: scale(1.02);
+        }
+
+        /* 战斗提示横幅 */
+        #battleBanner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 24px 48px;
+            border-radius: 12px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            z-index: 3000;
+            display: none;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            animation: bannerIn 0.5s ease-out;
+        }
+
+        #battleBanner.victory {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+        }
+
+        #battleBanner.defeat {
+            background: linear-gradient(135deg, #c0392b, #e74c3c);
+        }
+
+        @keyframes bannerIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        @keyframes bannerOut {
+            from {
+                opacity: 1;
+            }
+            to {
+                opacity: 0;
+            }
+        }
+
+        /* 小地图 */
+        #miniMap {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 200px;
+            background: rgba(22, 33, 62, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        #miniMapCanvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 连接状态 */
+        #connectionStatus {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(22, 33, 62, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #connectionStatus.connected {
+            border-left: 4px solid #2ecc71;
+        }
+
+        #connectionStatus.disconnected {
+            border-left: 4px solid #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="connectionStatus" class="disconnected">
+            <span id="statusText">连接中...</span>
+        </div>
+
+        <div id="cityPanel">
+            <div id="playerName">等待连接...</div>
+            
+            <div class="resource-row">
+                <span class="resource-icon">🌾</span>
+                <span class="resource-label">粮食</span>
+                <span class="resource-value" id="foodValue">0</span>
+            </div>
+            
+            <div class="resource-row">
+                <span class="resource-icon">🪙</span>
+                <span class="resource-label">金币</span>
+                <span class="resource-value" id="goldValue">0</span>
+            </div>
+            
+            <div class="resource-row">
+                <span class="resource-icon">⚔️</span>
+                <span class="resource-label">兵力</span>
+                <span class="resource-value" id="armyValue">0</span>
+            </div>
+            
+            <button id="recruitBtn">
+                <span>⚔️</span>
+                <span>招募士兵</span>
+            </button>
+            <div id="recruitCost">消耗: 🌾50 🪙30 → +20兵力</div>
+        </div>
+
+        <div id="armyBar"></div>
+
+        <div id="miniMap">
+            <canvas id="miniMapCanvas"></canvas>
+        </div>
+
+        <div id="radialMenu">
+            <div class="radial-item" data-action="march">
+                <span class="radial-item-icon">⚔️</span>
+                <span>出征</span>
+            </div>
+            <div class="radial-item" data-action="scout">
+                <span class="radial-item-icon">🔍</span>
+                <span>侦查</span>
+            </div>
+            <div class="radial-item" data-action="mark">
+                <span class="radial-item-icon">📍</span>
+                <span>标记</span>
+            </div>
+        </div>
+
+        <div id="marchModal">
+            <div class="modal-content">
+                <div class="modal-title">选择出征兵力</div>
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>可用兵力</span>
+                        <span id="maxArmy">0</span>
+                    </div>
+                    <input type="range" id="armySlider" min="1" max="100" value="10">
+                    <div class="slider-label" style="margin-top: 10px;">
+                        <span>出征兵力</span>
+                        <span id="selectedArmy">10</span>
+                    </div>
+                </div>
+                <div class="modal-buttons">
+                    <button class="modal-btn cancel" id="cancelMarch">取消</button>
+                    <button class="modal-btn confirm" id="confirmMarch">出征</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="battleBanner"></div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

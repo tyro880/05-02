@@ -1,0 +1,21 @@
+{
+  "name": "strategy-game",
+  "version": "1.0.0",
+  "description": "Multiplayer strategy game with Canvas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.1",
+    "socket.io": "^4.8.3"
+  },
+  "keywords": [
+    "game",
+    "strategy",
+    "multiplayer"
+  ],
+  "author": "",
+  "license": "MIT"
+}
