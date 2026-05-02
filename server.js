@@ -26,99 +26,45 @@ const BUILDING_TYPES = {
         icon: '⚔️',
         description: '解锁招兵功能',
         baseCost: { food: 100, gold: 50 },
-        baseOutput: null,
-        outputType: null,
-        special: 'unlockRecruit'
-    },
-    farm: {
-        name: '田地',
-        icon: '🌾',
-        description: '每10秒产粮',
-        baseCost: { food: 50, gold: 30 },
-        baseOutput: 5,
-        outputType: 'food',
-        special: null
-    },
-    pasture: {
-        name: '牧场',
-        icon: '🐄',
-        description: '每10秒产粮',
-        baseCost: { food: 80, gold: 40 },
-        baseOutput: 8,
-        outputType: 'food',
-        special: null
-    },
-    ironworks: {
-        name: '炼铁厂',
-        icon: '⚒️',
-        description: '每10秒产铁',
-        baseCost: { food: 60, gold: 70 },
-        baseOutput: 3,
-        outputType: 'iron',
-        special: null
-    },
-    forge: {
-        name: '锻造厂',
-        icon: '🏭',
-        description: '每10秒产金币',
-        baseCost: { food: 100, gold: 100 },
-        baseOutput: 5,
-        outputType: 'gold',
-        special: null
+        buildTime: 5000
     }
 };
 
-const BUILDING_GRID_SIZE = 3;
-const BUILD_TIME = 5000;
+const BUILD_SLOTS = ['castle', 'north', 'south', 'east', 'west'];
 
 function initBuildings() {
-    const grid = [];
-    for (let x = 0; x < BUILDING_GRID_SIZE; x++) {
-        grid[x] = [];
-        for (let y = 0; y < BUILDING_GRID_SIZE; y++) {
-            if (x === 1 && y === 1) {
-                grid[x][y] = {
-                    type: 'castle',
-                    level: 1,
-                    isBuilding: false,
-                    buildProgress: 1,
-                    buildStartTime: null
-                };
-            } else {
-                grid[x][y] = null;
-            }
-        }
-    }
-    return grid;
+    return {
+        castle: {
+            type: 'castle',
+            name: '主城府',
+            icon: '🏰',
+            level: 1,
+            isBuilding: false
+        },
+        north: null,
+        south: null,
+        east: null,
+        west: null
+    };
 }
 
-function getBuildingOutput(buildingType, level) {
-    const building = BUILDING_TYPES[buildingType];
-    if (!building || !building.baseOutput) return 0;
-    let output = building.baseOutput;
-    for (let i = 1; i < level; i++) {
-        output = Math.floor(output * 1.5);
-    }
-    return output;
-}
-
-function getBuildingCost(buildingType, level) {
+function getBuildingCost(buildingType) {
     const building = BUILDING_TYPES[buildingType];
     if (!building) return null;
-    const multiplier = Math.pow(2, level - 1);
     return {
-        food: Math.floor(building.baseCost.food * multiplier),
-        gold: Math.floor(building.baseCost.gold * multiplier)
+        food: building.baseCost.food,
+        gold: building.baseCost.gold
     };
 }
 
 function hasBarracks(player) {
-    for (let x = 0; x < BUILDING_GRID_SIZE; x++) {
-        for (let y = 0; y < BUILDING_GRID_SIZE; y++) {
-            const building = player.buildings[x][y];
-            if (building && building.type === 'barracks' && !building.isBuilding) {
-                return true;
-            }
+    if (!player.buildings) return false;
+    
+    const slots = ['north', 'south', 'east', 'west'];
+    for (const slot of slots) {
+        const building = player.buildings[slot];
+        if (building && building.type === 'barracks' && !building.isBuilding) {
+            return true;
         }
     }
     return false;
@@ -301,13 +247,20 @@ io.on('connection', (socket) => {
   });
 
   socket.on('recruit', (data) => {
+    console.log(`[RECRUIT] 收到招兵请求: playerId=${playerId}, type=${data.type}, count=${data.count}`);
+    
     const player = gameState.players.get(playerId);
     if (!player) {
+      console.log(`[RECRUIT] 失败: 玩家不存在`);
       socket.emit('recruitAck', { success: false, reason: '玩家不存在' });
       return;
     }
 
+    console.log(`[RECRUIT] 玩家当前资源: 金币=${player.resources.gold}, 粮食=${player.resources.food}, 步兵=${player.troops.infantry}, 骑兵=${player.troops.cavalry}`);
+    console.log(`[RECRUIT] 玩家是否有兵营: ${hasBarracks(player)}`);
+
     if (!hasBarracks(player)) {
+      console.log(`[RECRUIT] 失败: 需要建造兵营`);
       socket.emit('recruitAck', { success: false, reason: '需要建造兵营' });
       return;
     }
@@ -319,29 +272,41 @@ io.on('connection', (socket) => {
     if (type === 'infantry') {
       const cost = count * 10;
       const foodCost = cost / 2;
+      console.log(`[RECRUIT] 步兵招募成本: 金币=${cost}, 粮食=${foodCost}`);
+      
       if (player.resources.gold >= cost && player.resources.food >= foodCost) {
+        console.log(`[RECRUIT] 资源足够，准备招募步兵...`);
         player.resources.gold -= cost;
         player.resources.food -= foodCost;
         player.troops.infantry += count;
         success = true;
+        console.log(`[RECRUIT] 步兵招募成功! 剩余: 金币=${player.resources.gold}, 粮食=${player.resources.food}, 步兵=${player.troops.infantry}`);
       } else {
         reason = '资源不足';
+        console.log(`[RECRUIT] 失败: 资源不足。需要金币=${cost}, 粮食=${foodCost}，实际金币=${player.resources.gold}, 粮食=${player.resources.food}`);
       }
     } else if (type === 'cavalry') {
       const cost = count * 25;
+      console.log(`[RECRUIT] 骑兵招募成本: 金币=${cost}, 粮食=${cost}`);
+      
       if (player.resources.gold >= cost && player.resources.food >= cost) {
+        console.log(`[RECRUIT] 资源足够，准备招募骑兵...`);
         player.resources.gold -= cost;
         player.resources.food -= cost;
         player.troops.cavalry += count;
         success = true;
+        console.log(`[RECRUIT] 骑兵招募成功! 剩余: 金币=${player.resources.gold}, 粮食=${player.resources.food}, 骑兵=${player.troops.cavalry}`);
       } else {
         reason = '资源不足';
+        console.log(`[RECRUIT] 失败: 资源不足。需要金币=${cost}, 粮食=${cost}，实际金币=${player.resources.gold}, 粮食=${player.resources.food}`);
       }
     } else {
       reason = '无效的兵种类型';
+      console.log(`[RECRUIT] 失败: 无效的兵种类型 type=${type}`);
     }
 
     if (success) {
+      console.log(`[RECRUIT] 广播玩家更新...`);
       io.emit('playerUpdated', {
         id: playerId,
         resources: player.resources,
@@ -349,6 +314,8 @@ io.on('connection', (socket) => {
         buildings: player.buildings,
         hasBarracks: hasBarracks(player)
       });
+      
+      console.log(`[RECRUIT] 发送回执给客户端: success=true`);
       socket.emit('recruitAck', { 
         success: true, 
         type, 
@@ -357,6 +324,7 @@ io.on('connection', (socket) => {
         troops: player.troops
       });
     } else {
+      console.log(`[RECRUIT] 发送回执给客户端: success=false, reason=${reason}`);
       socket.emit('recruitAck', { success: false, reason });
     }
   });
@@ -533,37 +501,65 @@ io.on('connection', (socket) => {
 
   socket.on('startBuilding', (data) => {
     const player = gameState.players.get(playerId);
-    if (!player) return;
-
-    const { gridX, gridY, buildingType } = data;
-
-    if (gridX < 0 || gridX >= BUILDING_GRID_SIZE || gridY < 0 || gridY >= BUILDING_GRID_SIZE) {
+    if (!player) {
+      socket.emit('buildingAck', { success: false, reason: '玩家不存在' });
       return;
     }
 
-    if (player.buildings[gridX][gridY] !== null) {
+    const { slot, buildingType } = data;
+    console.log(`[BUILD] 收到建造请求: slot=${slot}, type=${buildingType}`);
+
+    const validSlots = ['north', 'south', 'east', 'west'];
+    if (!validSlots.includes(slot)) {
+      console.log(`[BUILD] 失败: 无效的位置 slot=${slot}`);
+      socket.emit('buildingAck', { success: false, reason: '无效的位置' });
+      return;
+    }
+
+    if (player.buildings[slot] !== null) {
+      console.log(`[BUILD] 失败: 位置已被占用 slot=${slot}`);
+      socket.emit('buildingAck', { success: false, reason: '位置已被占用' });
+      return;
+    }
+
+    if (buildingType !== 'barracks') {
+      console.log(`[BUILD] 失败: 只能建造兵营 type=${buildingType}`);
+      socket.emit('buildingAck', { success: false, reason: '只能建造兵营' });
       return;
     }
 
     const buildingDef = BUILDING_TYPES[buildingType];
-    if (!buildingDef) return;
+    if (!buildingDef) {
+      console.log(`[BUILD] 失败: 无效的建筑类型 type=${buildingType}`);
+      socket.emit('buildingAck', { success: false, reason: '无效的建筑类型' });
+      return;
+    }
 
-    const cost = getBuildingCost(buildingType, 1);
+    const cost = getBuildingCost(buildingType);
+    console.log(`[BUILD] 建造成本: 粮食=${cost.food}, 金币=${cost.gold}`);
+    console.log(`[BUILD] 玩家当前资源: 粮食=${player.resources.food}, 金币=${player.resources.gold}`);
 
     if (player.resources.food < cost.food || player.resources.gold < cost.gold) {
+      console.log(`[BUILD] 失败: 资源不足`);
+      socket.emit('buildingAck', { success: false, reason: '资源不足' });
       return;
     }
 
     player.resources.food -= cost.food;
     player.resources.gold -= cost.gold;
 
-    player.buildings[gridX][gridY] = {
+    player.buildings[slot] = {
       type: buildingType,
+      name: buildingDef.name,
+      icon: buildingDef.icon,
       level: 1,
       isBuilding: true,
       buildProgress: 0,
-      buildStartTime: Date.now()
+      buildStartTime: Date.now(),
+      buildTime: buildingDef.buildTime
     };
+
+    console.log(`[BUILD] 建造开始: slot=${slot}, type=${buildingType}`);
 
     io.emit('playerUpdated', {
       id: playerId,
@@ -574,55 +570,19 @@ io.on('connection', (socket) => {
     });
 
     socket.emit('buildingStarted', {
-      gridX,
-      gridY,
-      building: player.buildings[gridX][gridY]
+      slot,
+      building: player.buildings[slot]
+    });
+
+    socket.emit('buildingAck', { 
+      success: true, 
+      slot, 
+      building: player.buildings[slot] 
     });
   });
 
   socket.on('upgradeBuilding', (data) => {
-    const player = gameState.players.get(playerId);
-    if (!player) return;
-
-    const { gridX, gridY } = data;
-
-    if (gridX < 0 || gridX >= BUILDING_GRID_SIZE || gridY < 0 || gridY >= BUILDING_GRID_SIZE) {
-      return;
-    }
-
-    const building = player.buildings[gridX][gridY];
-    if (!building || building.isBuilding || building.type === 'castle') {
-      return;
-    }
-
-    const newLevel = building.level + 1;
-    const cost = getBuildingCost(building.type, newLevel);
-
-    if (player.resources.food < cost.food || player.resources.gold < cost.gold) {
-      return;
-    }
-
-    player.resources.food -= cost.food;
-    player.resources.gold -= cost.gold;
-
-    building.level = newLevel;
-    building.isBuilding = true;
-    building.buildProgress = 0;
-    building.buildStartTime = Date.now();
-
-    io.emit('playerUpdated', {
-      id: playerId,
-      resources: player.resources,
-      troops: player.troops,
-      buildings: player.buildings,
-      hasBarracks: hasBarracks(player)
-    });
-
-    socket.emit('buildingUpgradeStarted', {
-      gridX,
-      gridY,
-      building: building
-    });
+    socket.emit('buildingAck', { success: false, reason: '暂不支持升级' });
   });
 
   socket.on('disconnect', () => {
@@ -978,23 +938,24 @@ setInterval(() => {
     let buildingUpdated = false;
     let barracksCompleted = false;
 
-    for (let x = 0; x < BUILDING_GRID_SIZE; x++) {
-      for (let y = 0; y < BUILDING_GRID_SIZE; y++) {
-        const building = player.buildings[x][y];
-        if (building && building.isBuilding && building.buildStartTime) {
-          const elapsed = now - building.buildStartTime;
-          const progress = Math.min(elapsed / BUILD_TIME, 1);
-          building.buildProgress = progress;
+    const slots = ['north', 'south', 'east', 'west'];
+    for (const slot of slots) {
+      const building = player.buildings[slot];
+      if (building && building.isBuilding && building.buildStartTime) {
+        const elapsed = now - building.buildStartTime;
+        const buildTime = building.buildTime || 5000;
+        const progress = Math.min(elapsed / buildTime, 1);
+        building.buildProgress = progress;
 
-          if (progress >= 1) {
-            building.isBuilding = false;
-            building.buildProgress = 1;
-            building.buildStartTime = null;
-            buildingUpdated = true;
+        if (progress >= 1) {
+          building.isBuilding = false;
+          building.buildProgress = 1;
+          building.buildStartTime = null;
+          buildingUpdated = true;
 
-            if (building.type === 'barracks') {
-              barracksCompleted = true;
-            }
+          if (building.type === 'barracks') {
+            barracksCompleted = true;
+            console.log(`[BUILD] 兵营建造完成: playerId=${playerId}`);
           }
         }
       }
@@ -1018,63 +979,6 @@ setInterval(() => {
     }
   });
 }, 100);
-
-setInterval(() => {
-  const now = Date.now();
-
-  gameState.players.forEach((player, playerId) => {
-    let totalFoodOutput = 0;
-    let totalGoldOutput = 0;
-    let totalIronOutput = 0;
-
-    for (let x = 0; x < BUILDING_GRID_SIZE; x++) {
-      for (let y = 0; y < BUILDING_GRID_SIZE; y++) {
-        const building = player.buildings[x][y];
-        if (building && !building.isBuilding && building.type !== 'castle') {
-          const output = getBuildingOutput(building.type, building.level);
-          const buildingDef = BUILDING_TYPES[building.type];
-          
-          if (buildingDef && buildingDef.outputType === 'food') {
-            totalFoodOutput += output;
-          } else if (buildingDef && buildingDef.outputType === 'gold') {
-            totalGoldOutput += output;
-          } else if (buildingDef && buildingDef.outputType === 'iron') {
-            totalIronOutput += output;
-          }
-        }
-      }
-    }
-
-    if (totalFoodOutput > 0) {
-      player.resources.food += totalFoodOutput;
-    }
-    if (totalGoldOutput > 0) {
-      player.resources.gold += totalGoldOutput;
-    }
-    if (totalIronOutput > 0) {
-      player.resources.iron += totalIronOutput;
-    }
-
-    if (totalFoodOutput > 0 || totalGoldOutput > 0 || totalIronOutput > 0) {
-      io.emit('playerUpdated', {
-        id: playerId,
-        resources: player.resources,
-        troops: player.troops,
-        buildings: player.buildings,
-        hasBarracks: hasBarracks(player)
-      });
-
-      const playerSocket = io.sockets.sockets.get(player.socketId);
-      if (playerSocket) {
-        playerSocket.emit('resourceProduced', {
-          food: totalFoodOutput,
-          gold: totalGoldOutput,
-          iron: totalIronOutput
-        });
-      }
-    }
-  });
-}, 10000);
 
 
 generateMap();

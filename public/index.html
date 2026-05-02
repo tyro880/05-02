@@ -911,6 +911,186 @@
         .back-to-map-btn-icon {
             font-size: 16px;
         }
+
+        .castle-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .castle-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .castle-slot {
+            width: 140px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .castle-slot:hover {
+            background: rgba(78, 205, 196, 0.15);
+            border-color: rgba(78, 205, 196, 0.5);
+            transform: scale(1.02);
+        }
+
+        .castle-slot.empty {
+            background: rgba(255, 255, 255, 0.02);
+            border-style: dashed;
+        }
+
+        .castle-slot.empty:hover {
+            background: rgba(78, 205, 196, 0.1);
+            border-style: solid;
+        }
+
+        .castle-slot.castle {
+            background: linear-gradient(135deg, rgba(78, 205, 196, 0.2), rgba(69, 183, 209, 0.1));
+            border-color: rgba(78, 205, 196, 0.4);
+            cursor: default;
+            width: 160px;
+            height: 140px;
+        }
+
+        .castle-slot-icon {
+            font-size: 40px;
+            margin-bottom: 6px;
+        }
+
+        .castle-slot-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 3px;
+        }
+
+        .castle-slot-level {
+            font-size: 10px;
+            color: #888;
+        }
+
+        .castle-slot-empty-icon {
+            font-size: 28px;
+            opacity: 0.3;
+        }
+
+        .castle-slot-empty-text {
+            font-size: 11px;
+            color: #555;
+            margin-top: 6px;
+        }
+
+        .castle-slot-label {
+            position: absolute;
+            top: 5px;
+            left: 8px;
+            font-size: 10px;
+            color: #666;
+        }
+
+        .build-slot-menu {
+            position: fixed;
+            display: none;
+            background: rgba(20, 25, 35, 0.98);
+            border: 2px solid rgba(78, 205, 196, 0.3);
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 500;
+            min-width: 280px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .build-slot-menu.show {
+            display: block;
+        }
+
+        .build-slot-menu-header {
+            font-size: 16px;
+            font-weight: bold;
+            color: #4ecdc4;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .build-slot-option {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .build-slot-option:hover {
+            background: rgba(78, 205, 196, 0.15);
+            border-color: rgba(78, 205, 196, 0.4);
+            transform: translateX(5px);
+        }
+
+        .build-slot-option.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .build-slot-option.disabled:hover {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.1);
+            transform: none;
+        }
+
+        .build-slot-option-icon {
+            font-size: 36px;
+        }
+
+        .build-slot-option-info {
+            flex: 1;
+        }
+
+        .build-slot-option-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .build-slot-option-desc {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        .build-slot-option-cost {
+            font-size: 12px;
+            color: #ffd93d;
+        }
+
+        .build-slot-option-cost span {
+            margin-right: 15px;
+        }
+
+        .build-slot-option-time {
+            font-size: 10px;
+            color: #666;
+            margin-top: 4px;
+        }
     </style>
 </head>
 <body>
@@ -1089,27 +1269,51 @@
                             <div class="castle-resource-label">木材</div>
                         </div>
                     </div>
-                    <div class="castle-resource">
-                        <span class="castle-resource-icon">⚙️</span>
-                        <div>
-                            <div class="castle-resource-value" id="castle-iron-value">0</div>
-                            <div class="castle-resource-label">铁</div>
+                </div>
+
+                <div class="castle-layout" id="castle-layout">
+                    <div class="castle-row">
+                        <div class="castle-slot empty" id="slot-north" data-slot="north">
+                            <span class="castle-slot-label">北</span>
+                            <div class="castle-slot-empty-icon">➕</div>
+                            <div class="castle-slot-empty-text">点击建造</div>
+                        </div>
+                    </div>
+                    <div class="castle-row">
+                        <div class="castle-slot empty" id="slot-west" data-slot="west">
+                            <span class="castle-slot-label">西</span>
+                            <div class="castle-slot-empty-icon">➕</div>
+                            <div class="castle-slot-empty-text">点击建造</div>
+                        </div>
+                        <div class="castle-slot castle" id="slot-castle">
+                            <span class="castle-slot-icon">🏰</span>
+                            <span class="castle-slot-name">主城府</span>
+                            <span class="castle-slot-level">等级 1</span>
+                        </div>
+                        <div class="castle-slot empty" id="slot-east" data-slot="east">
+                            <span class="castle-slot-label">东</span>
+                            <div class="castle-slot-empty-icon">➕</div>
+                            <div class="castle-slot-empty-text">点击建造</div>
+                        </div>
+                    </div>
+                    <div class="castle-row">
+                        <div class="castle-slot empty" id="slot-south" data-slot="south">
+                            <span class="castle-slot-label">南</span>
+                            <div class="castle-slot-empty-icon">➕</div>
+                            <div class="castle-slot-empty-text">点击建造</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="castle-grid" id="castle-grid">
-                </div>
-
                 <div style="text-align: center; margin-top: 15px; font-size: 12px; color: #666;">
-                    点击空格子建造建筑 | 点击已建建筑进行升级
+                    点击空地建造兵营 | 建造完成后解锁招兵功能
                 </div>
             </div>
         </div>
 
-        <div id="build-menu">
-            <div class="build-menu-header">选择要建造的建筑</div>
-            <div id="build-options"></div>
+        <div id="build-slot-menu" class="build-slot-menu">
+            <div class="build-slot-menu-header">选择要建造的建筑</div>
+            <div id="build-slot-options"></div>
         </div>
 
         <div id="building-tooltip" class="building-tooltip"></div>
@@ -1123,67 +1327,15 @@
                 name: '兵营',
                 icon: '⚔️',
                 description: '解锁招兵功能',
-                baseCost: { food: 100, gold: 50 },
-                baseOutput: null,
-                outputType: null,
-                outputUnit: null
-            },
-            farm: {
-                name: '田地',
-                icon: '🌾',
-                description: '每10秒产粮',
-                baseCost: { food: 50, gold: 30 },
-                baseOutput: 5,
-                outputType: 'food',
-                outputUnit: '粮食'
-            },
-            pasture: {
-                name: '牧场',
-                icon: '🐄',
-                description: '每10秒产粮',
-                baseCost: { food: 80, gold: 40 },
-                baseOutput: 8,
-                outputType: 'food',
-                outputUnit: '粮食'
-            },
-            ironworks: {
-                name: '炼铁厂',
-                icon: '⚒️',
-                description: '每10秒产铁',
-                baseCost: { food: 60, gold: 70 },
-                baseOutput: 3,
-                outputType: 'iron',
-                outputUnit: '铁'
-            },
-            forge: {
-                name: '锻造厂',
-                icon: '🏭',
-                description: '每10秒产金币',
-                baseCost: { food: 100, gold: 100 },
-                baseOutput: 5,
-                outputType: 'gold',
-                outputUnit: '金币'
+                buildTime: 5000,
+                cost: { food: 100, gold: 50 }
             }
         };
 
-        function getBuildingOutput(buildingType, level) {
-            const building = BUILDING_TYPES[buildingType];
-            if (!building || !building.baseOutput) return 0;
-            let output = building.baseOutput;
-            for (let i = 1; i < level; i++) {
-                output = Math.floor(output * 1.5);
-            }
-            return output;
-        }
-
-        function getBuildingCost(buildingType, level) {
+        function getBuildingCost(buildingType) {
             const building = BUILDING_TYPES[buildingType];
             if (!building) return null;
-            const multiplier = Math.pow(2, level - 1);
-            return {
-                food: Math.floor(building.baseCost.food * multiplier),
-                gold: Math.floor(building.baseCost.gold * multiplier)
-            };
+            return building.cost;
         }
         
         let gameState = {
@@ -1307,7 +1459,7 @@
                     gameState.players[data.id].buildings = data.buildings;
                     if (data.id === gameState.myId) {
                         gameState.buildings = data.buildings;
-                        renderCastleGrid();
+                        renderCastleSlots();
                     }
                 }
                 if (data.hasBarracks !== undefined) {
@@ -2483,21 +2635,57 @@
         }
 
         function recruit(type) {
-            if (isRecruiting) return;
+            if (isRecruiting) {
+                console.log('[RECRUIT] 正在招募中，忽略重复点击');
+                return;
+            }
+            
             if (!gameState.hasBarracks) {
-                console.log('需要建造兵营才能招兵');
+                console.log('[RECRUIT] 需要建造兵营才能招兵');
+                showBattleNotification('需要建造兵营才能招兵');
                 return;
             }
 
             const count = 10;
+            const myPlayer = gameState.players[gameState.myId];
+            
+            let cost, foodCost;
+            if (type === 'infantry') {
+                cost = count * 10;
+                foodCost = cost / 2;
+            } else {
+                cost = count * 25;
+                foodCost = cost;
+            }
+
+            if (myPlayer.resources.gold < cost || myPlayer.resources.food < foodCost) {
+                console.log(`[RECRUIT] 资源不足，需要金币=${cost}, 粮食=${foodCost}`);
+                showBattleNotification('资源不足，无法招兵');
+                return;
+            }
+
+            console.log(`[RECRUIT] 开始招募: type=${type}, count=${count}`);
             isRecruiting = true;
 
             const recruitBtns = document.querySelectorAll('.recruit-btn');
             recruitBtns.forEach(btn => {
                 btn.classList.add('loading');
+                btn.disabled = true;
             });
 
             socket.emit('recruit', { type, count });
+
+            setTimeout(() => {
+                if (isRecruiting) {
+                    console.log('[RECRUIT] 500ms超时，强制解锁按钮');
+                    isRecruiting = false;
+                    const btns = document.querySelectorAll('.recruit-btn');
+                    btns.forEach(btn => {
+                        btn.classList.remove('loading');
+                        btn.disabled = false;
+                    });
+                }
+            }, 500);
         }
 
         function showBattleNotification(message) {
@@ -2547,14 +2735,14 @@
             }
             
             updateCastleResources();
-            renderCastleGrid();
+            renderCastleSlots();
             
             document.getElementById('castle-overlay').classList.add('show');
         }
 
         function closeCastle() {
             document.getElementById('castle-overlay').classList.remove('show');
-            hideBuildMenu();
+            hideBuildSlotMenu();
             hideBuildingTooltip();
         }
 
@@ -2565,151 +2753,116 @@
             const foodEl = document.getElementById('castle-food-value');
             const goldEl = document.getElementById('castle-gold-value');
             const woodEl = document.getElementById('castle-wood-value');
-            const ironEl = document.getElementById('castle-iron-value');
 
             if (foodEl) foodEl.textContent = Math.floor(myPlayer.resources.food);
             if (goldEl) goldEl.textContent = Math.floor(myPlayer.resources.gold);
             if (woodEl) woodEl.textContent = Math.floor(myPlayer.resources.wood);
-            if (ironEl) ironEl.textContent = Math.floor(myPlayer.resources.iron);
         }
 
-        function renderCastleGrid() {
-            const gridContainer = document.getElementById('castle-grid');
-            if (!gridContainer || !gameState.buildings) return;
+        let currentBuildSlot = null;
+        let isBuilding = false;
 
-            gridContainer.innerHTML = '';
+        function renderCastleSlots() {
+            if (!gameState.buildings) return;
 
-            for (let y = 0; y < 3; y++) {
-                for (let x = 0; x < 3; x++) {
-                    const building = gameState.buildings[x][y];
-                    const cell = document.createElement('div');
-                    cell.className = 'building-cell';
-                    cell.dataset.gridX = x;
-                    cell.dataset.gridY = y;
+            const slots = ['north', 'south', 'east', 'west'];
+            
+            slots.forEach(slot => {
+                const slotEl = document.getElementById(`slot-${slot}`);
+                if (!slotEl) return;
 
-                    if (building) {
-                        if (building.type === 'castle') {
-                            cell.classList.add('castle');
-                            cell.innerHTML = `
-                                <div class="building-icon">🏰</div>
-                                <div class="building-name">主城府</div>
-                                <div class="building-level">等级 ${building.level}</div>
-                            `;
-                        } else {
-                            const buildingDef = BUILDING_TYPES[building.type];
-                            if (buildingDef) {
-                                let cellContent = `
-                                    <div class="building-icon">${buildingDef.icon}</div>
-                                    <div class="building-name">${buildingDef.name}</div>
-                                    <div class="building-level">等级 ${building.level}</div>
-                                `;
+                const building = gameState.buildings[slot];
+                
+                if (building) {
+                    slotEl.classList.remove('empty');
+                    slotEl.classList.add('building');
+                    
+                    let html = `
+                        <span class="castle-slot-label">${getSlotLabel(slot)}</span>
+                        <span class="castle-slot-icon">${building.icon || '⚔️'}</span>
+                        <span class="castle-slot-name">${building.name || '兵营'}</span>
+                        <span class="castle-slot-level">等级 ${building.level || 1}</span>
+                    `;
 
-                                if (building.isBuilding) {
-                                    cell.classList.add('building');
-                                    const progress = Math.floor(building.buildProgress * 100);
-                                    cellContent += `
-                                        <div class="building-progress-overlay">
-                                            <div class="building-progress-text">建造中 ${progress}%</div>
-                                            <div class="building-progress-bar">
-                                                <div class="building-progress-fill" style="width: ${progress}%"></div>
-                                            </div>
-                                        </div>
-                                    `;
-                                } else {
-                                    cell.addEventListener('click', (e) => {
-                                        e.stopPropagation();
-                                        onBuildingClick(x, y, building);
-                                    });
-                                    cell.addEventListener('mouseenter', (e) => {
-                                        showBuildingTooltip(e, x, y, building);
-                                    });
-                                    cell.addEventListener('mouseleave', hideBuildingTooltip);
-                                }
-
-                                cell.innerHTML = cellContent;
-                            }
-                        }
-                    } else {
-                        cell.classList.add('empty');
-                        cell.innerHTML = `
-                            <div class="empty-cell-icon">➕</div>
-                            <div class="empty-cell-text">点击建造</div>
+                    if (building.isBuilding) {
+                        const progress = Math.floor((building.buildProgress || 0) * 100);
+                        html += `
+                            <div class="building-progress-overlay">
+                                <div class="building-progress-text">建造中 ${progress}%</div>
+                                <div class="building-progress-bar">
+                                    <div class="building-progress-fill" style="width: ${progress}%"></div>
+                                </div>
+                            </div>
                         `;
-                        cell.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            onEmptyCellClick(x, y);
-                        });
+                    } else {
+                        slotEl.style.cursor = 'default';
                     }
 
-                    gridContainer.appendChild(cell);
+                    slotEl.innerHTML = html;
+                    slotEl.onclick = null;
+                } else {
+                    slotEl.classList.add('empty');
+                    slotEl.classList.remove('building');
+                    slotEl.innerHTML = `
+                        <span class="castle-slot-label">${getSlotLabel(slot)}</span>
+                        <div class="castle-slot-empty-icon">➕</div>
+                        <div class="castle-slot-empty-text">点击建造</div>
+                    `;
+                    slotEl.onclick = (e) => {
+                        e.stopPropagation();
+                        onEmptySlotClick(slot);
+                    };
                 }
+            });
+        }
+
+        function getSlotLabel(slot) {
+            const labels = {
+                north: '北',
+                south: '南',
+                east: '东',
+                west: '西'
+            };
+            return labels[slot] || slot;
+        }
+
+        function onEmptySlotClick(slot) {
+            if (isBuilding) {
+                console.log('[BUILD] 正在建造中，请稍候');
+                return;
             }
+            currentBuildSlot = slot;
+            showBuildSlotMenu(slot);
         }
 
-        function onEmptyCellClick(gridX, gridY) {
-            currentBuildGridX = gridX;
-            currentBuildGridY = gridY;
-            showBuildMenu(gridX, gridY);
-        }
-
-        function onBuildingClick(gridX, gridY, building) {
-            if (building.isBuilding || building.type === 'castle') return;
-
-            const buildingDef = BUILDING_TYPES[building.type];
-            if (!buildingDef) return;
-
-            const nextLevel = building.level + 1;
-            const cost = getBuildingCost(building.type, nextLevel);
+        function showBuildSlotMenu(slot) {
+            const menu = document.getElementById('build-slot-menu');
+            const optionsContainer = document.getElementById('build-slot-options');
             const myPlayer = gameState.players[gameState.myId];
 
             if (!myPlayer) return;
 
+            const barracksDef = BUILDING_TYPES.barracks;
+            const cost = getBuildingCost('barracks');
             const canAfford = myPlayer.resources.food >= cost.food && myPlayer.resources.gold >= cost.gold;
 
-            const output = getBuildingOutput(building.type, building.level);
-            const nextOutput = getBuildingOutput(building.type, nextLevel);
-
-            let message = `${buildingDef.name} 等级 ${building.level} → ${nextLevel}\n`;
-            message += `产出: ${output} → ${nextOutput} (+${Math.floor((nextOutput - output) / output * 100)}%)\n`;
-            message += `消耗: 🌾${cost.food} 💰${cost.gold}\n`;
-            message += canAfford ? '是否升级？' : '资源不足！';
-
-            if (canAfford && confirm(message)) {
-                socket.emit('upgradeBuilding', { gridX, gridY });
-            } else if (!canAfford) {
-                alert('资源不足，无法升级！');
-            }
-        }
-
-        function showBuildMenu(gridX, gridY) {
-            const menu = document.getElementById('build-menu');
-            const optionsContainer = document.getElementById('build-options');
-            const myPlayer = gameState.players[gameState.myId];
-
-            if (!myPlayer) return;
-
-            let html = '';
-
-            for (const [type, def] of Object.entries(BUILDING_TYPES)) {
-                const cost = getBuildingCost(type, 1);
-                const canAfford = myPlayer.resources.food >= cost.food && myPlayer.resources.gold >= cost.gold;
-
-                html += `
-                    <div class="build-option ${canAfford ? '' : 'disabled'}" 
-                         data-building-type="${type}"
-                         onclick="${canAfford ? `buildBuilding('${type}')` : ''}">
-                        <span class="build-option-icon">${def.icon}</span>
-                        <div class="build-option-info">
-                            <div class="build-option-name">${def.name}</div>
-                            <div class="build-option-desc">${def.description}</div>
-                            <div class="build-option-cost">
-                                <span>🌾 ${cost.food}</span>
-                                <span>💰 ${cost.gold}</span>
-                            </div>
+            let html = `
+                <div class="build-slot-option ${canAfford ? '' : 'disabled'}" 
+                     onclick="${canAfford ? 'startBuildBarracks()' : ''}">
+                    <span class="build-slot-option-icon">${barracksDef.icon}</span>
+                    <div class="build-slot-option-info">
+                        <div class="build-slot-option-name">${barracksDef.name}</div>
+                        <div class="build-slot-option-desc">${barracksDef.description}</div>
+                        <div class="build-slot-option-cost">
+                            <span>🌾 ${cost.food}</span>
+                            <span>💰 ${cost.gold}</span>
+                        </div>
+                        <div class="build-slot-option-time">
+                            ⏱️ 建造时间: ${barracksDef.buildTime / 1000}秒
                         </div>
                     </div>
-                `;
-            }
+                </div>
+            `;
 
             optionsContainer.innerHTML = html;
 
@@ -2719,68 +2872,36 @@
             menu.classList.add('show');
         }
 
-        function hideBuildMenu() {
-            const menu = document.getElementById('build-menu');
+        function hideBuildSlotMenu() {
+            const menu = document.getElementById('build-slot-menu');
             if (menu) {
                 menu.classList.remove('show');
             }
-            currentBuildGridX = -1;
-            currentBuildGridY = -1;
+            currentBuildSlot = null;
         }
 
-        function buildBuilding(buildingType) {
-            if (currentBuildGridX < 0 || currentBuildGridY < 0) return;
+        function startBuildBarracks() {
+            if (!currentBuildSlot || isBuilding) return;
+
+            const myPlayer = gameState.players[gameState.myId];
+            const cost = getBuildingCost('barracks');
+
+            if (!myPlayer) return;
+
+            if (myPlayer.resources.food < cost.food || myPlayer.resources.gold < cost.gold) {
+                showBattleNotification('资源不足，无法建造兵营！');
+                hideBuildSlotMenu();
+                return;
+            }
+
+            console.log(`[BUILD] 开始建造兵营，位置: ${currentBuildSlot}`);
+            isBuilding = true;
+            hideBuildSlotMenu();
 
             socket.emit('startBuilding', {
-                gridX: currentBuildGridX,
-                gridY: currentBuildGridY,
-                buildingType: buildingType
+                slot: currentBuildSlot,
+                buildingType: 'barracks'
             });
-
-            hideBuildMenu();
-        }
-
-        function showBuildingTooltip(e, gridX, gridY, building) {
-            const tooltip = document.getElementById('building-tooltip');
-            const buildingDef = BUILDING_TYPES[building.type];
-
-            if (!buildingDef || building.isBuilding) return;
-
-            const output = getBuildingOutput(building.type, building.level);
-            const nextLevel = building.level + 1;
-            const nextOutput = getBuildingOutput(building.type, nextLevel);
-            const upgradeCost = getBuildingCost(building.type, nextLevel);
-
-            let html = `
-                <div class="building-tooltip-name">${buildingDef.name}</div>
-                <div class="building-tooltip-level">当前等级: ${building.level}</div>
-            `;
-
-            if (buildingDef.outputType && output > 0) {
-                html += `<div class="building-tooltip-output">产出: 每10秒 +${output} ${buildingDef.outputUnit}</div>`;
-            }
-
-            html += `
-                <div class="building-tooltip-upgrade">
-                    升级至 ${nextLevel} 级<br>
-                    产出: +${nextOutput - output} (${Math.floor((nextOutput - output) / output * 100)}%)<br>
-                    消耗: 🌾${upgradeCost.food} 💰${upgradeCost.gold}
-                </div>
-            `;
-
-            tooltip.innerHTML = html;
-
-            const rect = e.target.getBoundingClientRect();
-            tooltip.style.left = (rect.right + 15) + 'px';
-            tooltip.style.top = (rect.top) + 'px';
-            tooltip.classList.add('show');
-        }
-
-        function hideBuildingTooltip() {
-            const tooltip = document.getElementById('building-tooltip');
-            if (tooltip) {
-                tooltip.classList.remove('show');
-            }
         }
 
         function updateRecruitButtons() {
@@ -2796,23 +2917,22 @@
 
         function handleBuildingStarted(data) {
             if (gameState.buildings && data.building) {
-                gameState.buildings[data.gridX][data.gridY] = data.building;
-                renderCastleGrid();
+                gameState.buildings[data.slot] = data.building;
+                renderCastleSlots();
             }
+            isBuilding = false;
         }
 
         function handleBuildingUpgradeStarted(data) {
-            if (gameState.buildings && data.building) {
-                gameState.buildings[data.gridX][data.gridY] = data.building;
-                renderCastleGrid();
-            }
+            isBuilding = false;
         }
 
         function handleBuildingsUpdated(data) {
             if (data.buildings) {
                 gameState.buildings = data.buildings;
-                renderCastleGrid();
+                renderCastleSlots();
             }
+            isBuilding = false;
         }
 
         function handleResourceProduced(data) {
@@ -2827,20 +2947,21 @@
         }
 
         function handleRecruitAck(data) {
+            console.log(`[RECRUIT] 收到服务端回执: success=${data.success}, reason=${data.reason || '无'}`);
+            
             isRecruiting = false;
 
             const recruitBtns = document.querySelectorAll('.recruit-btn');
             recruitBtns.forEach(btn => {
                 btn.classList.remove('loading');
+                btn.disabled = false;
             });
 
             if (data.success) {
-                console.log(`招兵成功: ${data.type} x${data.count}`);
+                console.log(`[RECRUIT] 招兵成功: ${data.type} x${data.count}`);
             } else {
-                console.log(`招兵失败: ${data.reason}`);
-                if (data.reason === '资源不足') {
-                    showBattleNotification('资源不足，无法招兵');
-                }
+                console.log(`[RECRUIT] 招兵失败: ${data.reason}`);
+                showBattleNotification(`招兵失败: ${data.reason}`);
             }
         }
 
@@ -2956,11 +3077,11 @@
         }
 
         function handleDocumentClick(e) {
-            const buildMenu = document.getElementById('build-menu');
-            if (buildMenu && buildMenu.classList.contains('show')) {
-                const isClickInsideMenu = buildMenu.contains(e.target);
+            const buildSlotMenu = document.getElementById('build-slot-menu');
+            if (buildSlotMenu && buildSlotMenu.classList.contains('show')) {
+                const isClickInsideMenu = buildSlotMenu.contains(e.target);
                 if (!isClickInsideMenu) {
-                    hideBuildMenu();
+                    hideBuildSlotMenu();
                 }
             }
         }
