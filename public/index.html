@@ -690,6 +690,7 @@
             socket.on('playerUpdated', handlePlayerUpdated);
             socket.on('armyMoved', handleArmyMoved);
             socket.on('armyUpdated', handleArmyUpdated);
+            socket.on('armyStatusChanged', handleArmyStatusChanged);
             socket.on('armyRemoved', handleArmyRemoved);
             socket.on('scoutSent', handleScoutSent);
             socket.on('scoutUpdated', handleScoutUpdated);
@@ -751,6 +752,52 @@
             if (gameState.armies[data.id]) {
                 gameState.armies[data.id].currentX = data.currentX;
                 gameState.armies[data.id].currentY = data.currentY;
+                if (data.status !== undefined) {
+                    gameState.armies[data.id].status = data.status;
+                }
+                if (data.isReturning !== undefined) {
+                    gameState.armies[data.id].isReturning = data.isReturning;
+                }
+                if (data.collectingEndTime !== undefined) {
+                    gameState.armies[data.id].collectingEndTime = data.collectingEndTime;
+                }
+            }
+        }
+
+        function handleArmyStatusChanged(data) {
+            if (gameState.armies[data.id]) {
+                gameState.armies[data.id].status = data.status;
+                gameState.armies[data.id].isReturning = data.isReturning || false;
+                if (data.targetResourceType !== undefined) {
+                    gameState.armies[data.id].targetResourceType = data.targetResourceType;
+                }
+                if (data.collectingEndTime !== undefined) {
+                    gameState.armies[data.id].collectingEndTime = data.collectingEndTime;
+                }
+                if (data.battleStartTime !== undefined) {
+                    gameState.armies[data.id].battleStartTime = data.battleStartTime;
+                }
+                if (data.troops !== undefined) {
+                    gameState.armies[data.id].troops = data.troops;
+                }
+                if (data.startX !== undefined) {
+                    gameState.armies[data.id].startX = data.startX;
+                }
+                if (data.startY !== undefined) {
+                    gameState.armies[data.id].startY = data.startY;
+                }
+                if (data.targetX !== undefined) {
+                    gameState.armies[data.id].targetX = data.targetX;
+                }
+                if (data.targetY !== undefined) {
+                    gameState.armies[data.id].targetY = data.targetY;
+                }
+                if (data.startTime !== undefined) {
+                    gameState.armies[data.id].startTime = data.startTime;
+                }
+                if (data.estimatedTime !== undefined) {
+                    gameState.armies[data.id].estimatedTime = data.estimatedTime;
+                }
             }
         }
 
@@ -837,19 +884,66 @@
                 const card = document.createElement('div');
                 card.className = 'army-card';
                 
-                const elapsed = Date.now() - army.startTime;
-                const totalTime = army.estimatedTime;
-                const progress = Math.min(100, (elapsed / totalTime) * 100);
-                const remaining = Math.max(0, (totalTime - elapsed) / 1000);
-                const minutes = Math.floor(remaining / 60);
-                const seconds = Math.floor(remaining % 60);
+                let statusText = '';
+                let progress = 0;
+                let timerText = '';
+                let targetName = '';
                 
-                const targetName = getTargetName(army.targetX, army.targetY);
+                if (army.status === 'marching' && !army.isReturning) {
+                    const elapsed = Date.now() - army.startTime;
+                    const totalTime = army.estimatedTime;
+                    progress = Math.min(100, (elapsed / totalTime) * 100);
+                    const remaining = Math.max(0, (totalTime - elapsed) / 1000);
+                    const minutes = Math.floor(remaining / 60);
+                    const seconds = Math.floor(remaining % 60);
+                    timerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                    targetName = army.originalTargetX !== undefined ? 
+                        getTargetName(army.originalTargetX, army.originalTargetY) : 
+                        getTargetName(army.targetX, army.targetY);
+                    statusText = `➜ ${targetName}`;
+                } else if (army.status === 'collecting') {
+                    const now = Date.now();
+                    const remainingMs = army.collectingEndTime ? Math.max(0, army.collectingEndTime - now) : 0;
+                    const remainingSec = Math.ceil(remainingMs / 1000);
+                    progress = 100;
+                    timerText = `${remainingSec}秒`;
+                    const resourceName = army.targetResourceType === 'gold' ? '金矿' : 
+                                         army.targetResourceType === 'farm' ? '农田' : '木厂';
+                    statusText = `采集中 剩余 ${remainingSec} 秒`;
+                    targetName = resourceName;
+                } else if (army.status === 'inBattle') {
+                    progress = 100;
+                    timerText = '战斗中';
+                    targetName = army.originalTargetX !== undefined ? 
+                        getTargetName(army.originalTargetX, army.originalTargetY) : 
+                        getTargetName(army.targetX, army.targetY);
+                    statusText = `⚔️ 战斗中`;
+                } else if (army.status === 'returning' || army.isReturning) {
+                    const elapsed = Date.now() - army.startTime;
+                    const totalTime = army.estimatedTime;
+                    progress = Math.min(100, (elapsed / totalTime) * 100);
+                    const remaining = Math.max(0, (totalTime - elapsed) / 1000);
+                    const minutes = Math.floor(remaining / 60);
+                    const seconds = Math.floor(remaining % 60);
+                    timerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                    statusText = `🏠 返城中`;
+                    targetName = '主城';
+                } else {
+                    const elapsed = Date.now() - army.startTime;
+                    const totalTime = army.estimatedTime;
+                    progress = Math.min(100, (elapsed / totalTime) * 100);
+                    const remaining = Math.max(0, (totalTime - elapsed) / 1000);
+                    const minutes = Math.floor(remaining / 60);
+                    const seconds = Math.floor(remaining % 60);
+                    timerText = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                    targetName = getTargetName(army.targetX, army.targetY);
+                    statusText = army.isReturning ? `🏠 返城中` : `➜ ${targetName}`;
+                }
                 
                 card.innerHTML = `
                     <div class="army-card-header">
-                        <span class="army-card-title" title="${targetName}">➜ ${targetName}</span>
-                        <span class="army-card-timer">${minutes}:${seconds.toString().padStart(2, '0')}</span>
+                        <span class="army-card-title" title="${targetName}">${statusText}</span>
+                        <span class="army-card-timer">${timerText}</span>
                     </div>
                     <div class="army-card-info">
                         <span>🗡️ ${army.troops.infantry}</span>
