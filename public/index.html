@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>战略游戏</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0e14;
+            color: #fff;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .ui-panel {
+            position: absolute;
+            background: rgba(20, 25, 35, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        #player-panel {
+            top: 20px;
+            left: 20px;
+            width: 280px;
+            padding: 20px;
+        }
+
+        .panel-header {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            color: #4ecdc4;
+        }
+
+        .resource-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .resource-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .resource-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+
+        .resource-icon {
+            font-size: 20px;
+        }
+
+        .resource-value {
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: bold;
+            color: #ffd93d;
+        }
+
+        .recruit-section {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .recruit-title {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 12px;
+        }
+
+        .recruit-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .recruit-btn {
+            flex: 1;
+            padding: 12px 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .recruit-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .recruit-btn.cavalry {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .recruit-btn.cavalry:hover {
+            box-shadow: 0 4px 15px rgba(240, 147, 251, 0.4);
+        }
+
+        .btn-icon {
+            font-size: 18px;
+        }
+
+        .btn-cost {
+            font-size: 10px;
+            opacity: 0.8;
+        }
+
+        #army-bar {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            padding: 12px 16px;
+            max-width: 80vw;
+            overflow-x: auto;
+        }
+
+        .army-card {
+            min-width: 200px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .army-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .army-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4ecdc4;
+        }
+
+        .army-card-timer {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #ffd93d;
+        }
+
+        .army-card-info {
+            font-size: 11px;
+            color: #aaa;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        #radial-menu {
+            position: absolute;
+            display: none;
+            z-index: 100;
+        }
+
+        .radial-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+        }
+
+        .radial-item {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(20, 25, 35, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: all 0.2s ease;
+            font-size: 12px;
+        }
+
+        .radial-item:hover {
+            background: rgba(78, 205, 196, 0.3);
+            border-color: #4ecdc4;
+            transform: scale(1.1);
+        }
+
+        .radial-item-icon {
+            font-size: 20px;
+        }
+
+        #troop-select-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .modal-content {
+            background: rgba(20, 25, 35, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            min-width: 350px;
+        }
+
+        .modal-header {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #4ecdc4;
+            text-align: center;
+        }
+
+        .slider-section {
+            margin-bottom: 20px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .slider-label span:last-child {
+            font-family: 'Courier New', monospace;
+            color: #ffd93d;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4ecdc4;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #45b7d1;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .modal-btn.cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .modal-btn.confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        #battle-notification {
+            position: fixed;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%) translateY(-50%);
+            background: linear-gradient(135deg, rgba(240, 147, 251, 0.9), rgba(245, 87, 108, 0.9));
+            padding: 20px 40px;
+            border-radius: 12px;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 300;
+            transition: opacity 0.3s ease;
+        }
+
+        #battle-notification.show {
+            opacity: 1;
+            animation: bounceIn 0.5s ease;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: translateX(-50%) translateY(-50%) scale(0.5); }
+            50% { transform: translateX(-50%) translateY(-50%) scale(1.1); }
+            100% { transform: translateX(-50%) translateY(-50%) scale(1); }
+        }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(20, 25, 35, 0.95);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 150;
+            display: none;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .zoom-controls {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: rgba(20, 25, 35, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .zoom-btn:hover {
+            background: rgba(78, 205, 196, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <div id="player-panel" class="ui-panel">
+            <div class="panel-header" id="player-name">玩家 1</div>
+            
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">🌾</span>
+                    <span>粮食</span>
+                </div>
+                <span class="resource-value" id="food-value">100</span>
+            </div>
+            
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">🪙</span>
+                    <span>金币</span>
+                </div>
+                <span class="resource-value" id="gold-value">100</span>
+            </div>
+            
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">⚔️</span>
+                    <span>总兵力</span>
+                </div>
+                <span class="resource-value" id="troops-value">70</span>
+            </div>
+
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">🗡️</span>
+                    <span>步兵</span>
+                </div>
+                <span class="resource-value" id="infantry-value">50</span>
+            </div>
+
+            <div class="resource-row">
+                <div class="resource-label">
+                    <span class="resource-icon">🐎</span>
+                    <span>骑兵</span>
+                </div>
+                <span class="resource-value" id="cavalry-value">20</span>
+            </div>
+
+            <div class="recruit-section">
+                <div class="recruit-title">招募士兵</div>
+                <div class="recruit-buttons">
+                    <button class="recruit-btn" onclick="recruit('infantry')">
+                        <span class="btn-icon">🗡️</span>
+                        <span>招募步兵</span>
+                        <span class="btn-cost">💰10 🌾5</span>
+                    </button>
+                    <button class="recruit-btn cavalry" onclick="recruit('cavalry')">
+                        <span class="btn-icon">🐎</span>
+                        <span>招募骑兵</span>
+                        <span class="btn-cost">💰25 🌾25</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="army-bar" class="ui-panel">
+        </div>
+
+        <div class="zoom-controls">
+            <button class="zoom-btn" onclick="zoomIn()">+</button>
+            <button class="zoom-btn" onclick="zoomOut()">-</button>
+            <button class="zoom-btn" onclick="resetZoom()">⌂</button>
+        </div>
+
+        <div id="radial-menu">
+            <div class="radial-container">
+                <div class="radial-item" style="top: 0; left: 70px;" onclick="selectAction('march')">
+                    <span class="radial-item-icon">⚔️</span>
+                    <span>出征</span>
+                </div>
+                <div class="radial-item" style="top: 50px; right: 10px;" onclick="selectAction('scout')">
+                    <span class="radial-item-icon">🔍</span>
+                    <span>侦查</span>
+                </div>
+                <div class="radial-item" style="bottom: 10px; right: 30px;" onclick="selectAction('mark')">
+                    <span class="radial-item-icon">📍</span>
+                    <span>标记</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="troop-select-modal">
+            <div class="modal-content">
+                <div class="modal-header">选择出征兵力</div>
+                
+                <div class="slider-section">
+                    <div class="slider-label">
+                        <span>🗡️ 步兵</span>
+                        <span id="infantry-selected">0 / <span id="infantry-max">50</span></span>
+                    </div>
+                    <input type="range" id="infantry-slider" min="0" max="50" value="0">
+                </div>
+
+                <div class="slider-section">
+                    <div class="slider-label">
+                        <span>🐎 骑兵</span>
+                        <span id="cavalry-selected">0 / <span id="cavalry-max">20</span></span>
+                    </div>
+                    <input type="range" id="cavalry-slider" min="0" max="20" value="0">
+                </div>
+
+                <div class="modal-buttons">
+                    <button class="modal-btn cancel" onclick="closeTroopModal()">取消</button>
+                    <button class="modal-btn confirm" onclick="confirmMarch()">出征</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="battle-notification"></div>
+        <div id="tooltip"></div>
+    </div>
+
+    <script>
+        const socket = io();
+        
+        let gameState = {
+            mapSize: 50,
+            resources: [],
+            players: {},
+            armies: {},
+            myId: null
+        };
+
+        let canvas, ctx;
+        let cellSize = 30;
+        let offsetX = 0;
+        let offsetY = 0;
+        let zoom = 1;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        
+        let animationTime = 0;
+        let selectedCell = null;
+        let hoveredCell = null;
+        let targetMarchCell = null;
+
+        function init() {
+            canvas = document.getElementById('game-canvas');
+            ctx = canvas.getContext('2d');
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            canvas.addEventListener('mousedown', onMouseDown);
+            canvas.addEventListener('mousemove', onMouseMove);
+            canvas.addEventListener('mouseup', onMouseUp);
+            canvas.addEventListener('wheel', onWheel);
+            canvas.addEventListener('click', onClick);
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            
+            document.addEventListener('click', onDocumentClick);
+            
+            socket.on('gameState', handleGameState);
+            socket.on('playerJoined', handlePlayerJoined);
+            socket.on('playerLeft', handlePlayerLeft);
+            socket.on('playerUpdated', handlePlayerUpdated);
+            socket.on('armyMoved', handleArmyMoved);
+            socket.on('armyUpdated', handleArmyUpdated);
+            socket.on('armyRemoved', handleArmyRemoved);
+            socket.on('battleResult', handleBattleResult);
+            
+            gameLoop();
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function handleGameState(data) {
+            gameState.mapSize = data.mapSize;
+            gameState.resources = data.resources;
+            gameState.players = data.players;
+            gameState.armies = data.armies;
+            gameState.myId = data.myId;
+            
+            const myPlayer = gameState.players[gameState.myId];
+            if (myPlayer) {
+                updatePlayerPanel(myPlayer);
+                centerOnPlayer(myPlayer);
+            }
+        }
+
+        function handlePlayerJoined(player) {
+            gameState.players[player.id] = player;
+        }
+
+        function handlePlayerLeft(playerId) {
+            delete gameState.players[playerId];
+        }
+
+        function handlePlayerUpdated(data) {
+            if (gameState.players[data.id]) {
+                gameState.players[data.id].resources = data.resources;
+                gameState.players[data.id].troops = data.troops;
+                
+                if (data.id === gameState.myId) {
+                    updatePlayerPanel(gameState.players[data.id]);
+                }
+            }
+        }
+
+        function handleArmyMoved(army) {
+            gameState.armies[army.id] = army;
+            updateArmyBar();
+        }
+
+        function handleArmyUpdated(data) {
+            if (gameState.armies[data.id]) {
+                gameState.armies[data.id].currentX = data.currentX;
+                gameState.armies[data.id].currentY = data.currentY;
+            }
+        }
+
+        function handleArmyRemoved(armyId) {
+            delete gameState.armies[armyId];
+            updateArmyBar();
+        }
+
+        function handleBattleResult(data) {
+            showBattleNotification(data.message);
+        }
+
+        function updatePlayerPanel(player) {
+            document.getElementById('player-name').textContent = player.name;
+            document.getElementById('food-value').textContent = Math.floor(player.resources.food);
+            document.getElementById('gold-value').textContent = Math.floor(player.resources.gold);
+            document.getElementById('troops-value').textContent = player.troops.infantry + player.troops.cavalry;
+            document.getElementById('infantry-value').textContent = player.troops.infantry;
+            document.getElementById('cavalry-value').textContent = player.troops.cavalry;
+        }
+
+        function updateArmyBar() {
+            const bar = document.getElementById('army-bar');
+            bar.innerHTML = '';
+            
+            const myArmies = Object.values(gameState.armies).filter(a => a.playerId === gameState.myId);
+            
+            if (myArmies.length === 0) {
+                bar.innerHTML = '<div style="color: #666; padding: 10px;">暂无出征部队</div>';
+                return;
+            }
+            
+            myArmies.forEach(army => {
+                const card = document.createElement('div');
+                card.className = 'army-card';
+                
+                const remaining = Math.max(0, (army.estimatedTime - (Date.now() - army.startTime)) / 1000);
+                const minutes = Math.floor(remaining / 60);
+                const seconds = Math.floor(remaining % 60);
+                
+                card.innerHTML = `
+                    <div class="army-card-header">
+                        <span class="army-card-title">向 (${Math.round(army.targetX)}, ${Math.round(army.targetY)}) 进军</span>
+                        <span class="army-card-timer">${minutes}:${seconds.toString().padStart(2, '0')}</span>
+                    </div>
+                    <div class="army-card-info">
+                        <span>🗡️ ${army.troops.infantry}</span>
+                        <span>🐎 ${army.troops.cavalry}</span>
+                    </div>
+                `;
+                
+                bar.appendChild(card);
+            });
+        }
+
+        function centerOnPlayer(player) {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            offsetX = centerX - player.x * cellSize * zoom - cellSize * zoom / 2;
+            offsetY = centerY - player.y * cellSize * zoom - cellSize * zoom / 2;
+        }
+
+        function gameLoop() {
+            animationTime += 0.05;
+            render();
+            updateArmyBar();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#1a1f2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const actualCellSize = cellSize * zoom;
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.lineWidth = 1;
+            
+            const startX = Math.max(0, Math.floor(-offsetX / actualCellSize) - 1);
+            const startY = Math.max(0, Math.floor(-offsetY / actualCellSize) - 1);
+            const endX = Math.min(gameState.mapSize, Math.ceil((-offsetX + canvas.width) / actualCellSize) + 1);
+            const endY = Math.min(gameState.mapSize, Math.ceil((-offsetY + canvas.height) / actualCellSize) + 1);
+            
+            ctx.beginPath();
+            for (let x = startX; x <= endX; x++) {
+                const screenX = x * actualCellSize + offsetX;
+                ctx.moveTo(screenX, 0);
+                ctx.lineTo(screenX, canvas.height);
+            }
+            for (let y = startY; y <= endY; y++) {
+                const screenY = y * actualCellSize + offsetY;
+                ctx.moveTo(0, screenY);
+                ctx.lineTo(canvas.width, screenY);
+            }
+            ctx.stroke();
+            
+            gameState.resources.forEach(resource => {
+                const screenX = resource.x * actualCellSize + offsetX;
+                const screenY = resource.y * actualCellSize + offsetY;
+                
+                if (screenX < -actualCellSize || screenX > canvas.width + actualCellSize ||
+                    screenY < -actualCellSize || screenY > canvas.height + actualCellSize) return;
+                
+                const centerX = screenX + actualCellSize / 2;
+                const centerY = screenY + actualCellSize / 2;
+                const radius = actualCellSize * 0.35;
+                
+                let color, icon;
+                if (resource.type === 'gold') {
+                    color = '#ffd700';
+                    icon = '⛏️';
+                } else if (resource.type === 'farm') {
+                    color = '#4ade80';
+                    icon = '🌾';
+                } else {
+                    color = '#92400e';
+                    icon = '🪵';
+                }
+                
+                ctx.fillStyle = color + '40';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.font = `${actualCellSize * 0.5}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(icon, centerX, centerY);
+            });
+            
+            Object.values(gameState.armies).forEach(army => {
+                drawMarchLine(army, actualCellSize);
+            });
+            
+            Object.keys(gameState.players).forEach(playerId => {
+                const player = gameState.players[playerId];
+                const screenX = player.x * actualCellSize + offsetX;
+                const screenY = player.y * actualCellSize + offsetY;
+                
+                if (screenX < -actualCellSize * 2 || screenX > canvas.width + actualCellSize * 2 ||
+                    screenY < -actualCellSize * 2 || screenY > canvas.height + actualCellSize * 2) return;
+                
+                const isMe = playerId === gameState.myId;
+                drawCastle(screenX, screenY, actualCellSize, player, isMe);
+            });
+            
+            Object.values(gameState.armies).forEach(army => {
+                drawArmy(army, actualCellSize);
+            });
+            
+            if (hoveredCell) {
+                const screenX = hoveredCell.x * actualCellSize + offsetX;
+                const screenY = hoveredCell.y * actualCellSize + offsetY;
+                
+                ctx.fillStyle = 'rgba(78, 205, 196, 0.2)';
+                ctx.fillRect(screenX, screenY, actualCellSize, actualCellSize);
+                
+                ctx.strokeStyle = '#4ecdc4';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(screenX, screenY, actualCellSize, actualCellSize);
+            }
+            
+            if (selectedCell) {
+                const screenX = selectedCell.x * actualCellSize + offsetX;
+                const screenY = selectedCell.y * actualCellSize + offsetY;
+                
+                ctx.strokeStyle = '#ffd93d';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(screenX, screenY, actualCellSize, actualCellSize);
+                ctx.setLineDash([]);
+            }
+        }
+
+        function drawMarchLine(army, actualCellSize) {
+            const startX = army.startX * actualCellSize + offsetX + actualCellSize / 2;
+            const startY = army.startY * actualCellSize + offsetY + actualCellSize / 2;
+            const endX = army.targetX * actualCellSize + offsetX + actualCellSize / 2;
+            const endY = army.targetY * actualCellSize + offsetY + actualCellSize / 2;
+            
+            const player = gameState.players[army.playerId];
+            const color = player ? player.color : '#4ecdc4';
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            ctx.lineDashOffset = -animationTime * 30;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+            
+            const angle = Math.atan2(endY - startY, endX - startX);
+            const arrowLength = 10;
+            
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(endX, endY);
+            ctx.lineTo(
+                endX - arrowLength * Math.cos(angle - Math.PI / 6),
+                endY - arrowLength * Math.sin(angle - Math.PI / 6)
+            );
+            ctx.lineTo(
+                endX - arrowLength * Math.cos(angle + Math.PI / 6),
+                endY - arrowLength * Math.sin(angle + Math.PI / 6)
+            );
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawCastle(screenX, screenY, actualCellSize, player, isMe) {
+            const centerX = screenX + actualCellSize / 2;
+            const centerY = screenY + actualCellSize / 2;
+            const size = actualCellSize * 0.8;
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY + size * 0.35, size * 0.4, size * 0.15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const wallHeight = size * 0.5;
+            const wallWidth = size * 0.7;
+            
+            if (isMe) {
+                ctx.fillStyle = '#3d4a5c';
+                ctx.strokeStyle = '#5a6a7a';
+            } else {
+                ctx.fillStyle = player.color + '80';
+                ctx.strokeStyle = player.color;
+            }
+            
+            ctx.lineWidth = 2;
+            ctx.fillRect(centerX - wallWidth / 2, centerY - wallHeight / 2, wallWidth, wallHeight);
+            ctx.strokeRect(centerX - wallWidth / 2, centerY - wallHeight / 2, wallWidth, wallHeight);
+            
+            const crenellationSize = size * 0.08;
+            const crenellationCount = Math.floor(wallWidth / crenellationSize);
+            for (let i = 0; i < crenellationCount; i++) {
+                if (i % 2 === 0) {
+                    const cx = centerX - wallWidth / 2 + i * crenellationSize;
+                    ctx.fillRect(cx, centerY - wallHeight / 2 - crenellationSize, crenellationSize, crenellationSize);
+                    ctx.strokeRect(cx, centerY - wallHeight / 2 - crenellationSize, crenellationSize, crenellationSize);
+                }
+            }
+            
+            const towerSize = size * 0.2;
+            ctx.fillRect(centerX - towerSize / 2, centerY - wallHeight / 2 - towerSize, towerSize, towerSize * 1.5);
+            ctx.strokeRect(centerX - towerSize / 2, centerY - wallHeight / 2 - towerSize, towerSize, towerSize * 1.5);
+            
+            ctx.fillStyle = isMe ? '#ff4444' : player.color;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY - wallHeight / 2 - towerSize);
+            ctx.lineTo(centerX, centerY - wallHeight / 2 - towerSize - size * 0.15);
+            ctx.lineTo(centerX + size * 0.1, centerY - wallHeight / 2 - towerSize - size * 0.1);
+            ctx.closePath();
+            ctx.fill();
+            
+            const doorWidth = size * 0.15;
+            const doorHeight = size * 0.25;
+            ctx.fillStyle = '#2a2a3a';
+            ctx.fillRect(centerX - doorWidth / 2, centerY + wallHeight / 2 - doorHeight, doorWidth, doorHeight);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = `bold ${actualCellSize * 0.2}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(player.name, centerX, centerY + wallHeight / 2 + 5);
+            ctx.fillText(player.name, centerX, centerY + wallHeight / 2 + 5);
+        }
+
+        function drawArmy(army, actualCellSize) {
+            const screenX = army.currentX * actualCellSize + offsetX + actualCellSize / 2;
+            const screenY = army.currentY * actualCellSize + offsetY + actualCellSize / 2;
+            
+            const player = gameState.players[army.playerId];
+            const color = player ? player.color : '#4ecdc4';
+            
+            const isTargetReached = Math.abs(army.currentX - army.targetX) < 0.1 && 
+                                    Math.abs(army.currentY - army.targetY) < 0.1;
+            let scale = 1;
+            let alpha = 1;
+            
+            if (isTargetReached) {
+                const flashTime = animationTime * 5;
+                scale = 1 + Math.sin(flashTime) * 0.3;
+                alpha = 0.5 + Math.sin(flashTime) * 0.5;
+            }
+            
+            const unitSize = actualCellSize * 0.15 * scale;
+            const spacing = unitSize * 1.2;
+            
+            const baseColor = army.type === 'cavalry' ? '#8B4513' : '#696969';
+            
+            ctx.globalAlpha = alpha;
+            
+            const positions = [
+                [0, 0],
+                [-spacing, spacing * 0.5],
+                [spacing, spacing * 0.5]
+            ];
+            
+            positions.forEach(([dx, dy]) => {
+                const x = screenX + dx;
+                const y = screenY + dy;
+                
+                ctx.fillStyle = baseColor;
+                ctx.beginPath();
+                ctx.arc(x, y, unitSize, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(x, y, unitSize * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            ctx.globalAlpha = 1;
+        }
+
+        function onMouseDown(e) {
+            if (e.button === 0) {
+                isDragging = true;
+                dragStartX = e.clientX - offsetX;
+                dragStartY = e.clientY - offsetY;
+            }
+        }
+
+        function onMouseMove(e) {
+            const actualCellSize = cellSize * zoom;
+            
+            if (isDragging) {
+                offsetX = e.clientX - dragStartX;
+                offsetY = e.clientY - dragStartY;
+                hoveredCell = null;
+            } else {
+                const worldX = (e.clientX - offsetX) / actualCellSize;
+                const worldY = (e.clientY - offsetY) / actualCellSize;
+                
+                const gridX = Math.floor(worldX);
+                const gridY = Math.floor(worldY);
+                
+                if (gridX >= 0 && gridX < gameState.mapSize && gridY >= 0 && gridY < gameState.mapSize) {
+                    hoveredCell = { x: gridX, y: gridY };
+                    checkTooltip(e.clientX, e.clientY, gridX, gridY);
+                } else {
+                    hoveredCell = null;
+                    hideTooltip();
+                }
+            }
+        }
+
+        function onMouseUp(e) {
+            isDragging = false;
+        }
+
+        function onWheel(e) {
+            e.preventDefault();
+            const actualCellSize = cellSize * zoom;
+            
+            const mouseX = e.clientX;
+            const mouseY = e.clientY;
+            
+            const worldX = (mouseX - offsetX) / actualCellSize;
+            const worldY = (mouseY - offsetY) / actualCellSize;
+            
+            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+            zoom = Math.max(0.3, Math.min(3, zoom * zoomFactor));
+            
+            const newCellSize = cellSize * zoom;
+            offsetX = mouseX - worldX * newCellSize;
+            offsetY = mouseY - worldY * newCellSize;
+        }
+
+        function onClick(e) {
+            if (isDragging) return;
+            
+            const actualCellSize = cellSize * zoom;
+            const worldX = (e.clientX - offsetX) / actualCellSize;
+            const worldY = (e.clientY - offsetY) / actualCellSize;
+            
+            const gridX = Math.floor(worldX);
+            const gridY = Math.floor(worldY);
+            
+            if (gridX >= 0 && gridX < gameState.mapSize && gridY >= 0 && gridY < gameState.mapSize) {
+                const myPlayer = gameState.players[gameState.myId];
+                if (myPlayer && gridX === myPlayer.x && gridY === myPlayer.y) {
+                    return;
+                }
+                
+                selectedCell = { x: gridX, y: gridY };
+                showRadialMenu(e.clientX, e.clientY, gridX, gridY);
+            }
+        }
+
+        function onDocumentClick(e) {
+            const radialMenu = document.getElementById('radial-menu');
+            const modal = document.getElementById('troop-select-modal');
+            
+            if (!radialMenu.contains(e.target) && 
+                !e.target.closest('.radial-item')) {
+                hideRadialMenu();
+            }
+        }
+
+        function checkTooltip(x, y, gridX, gridY) {
+            const resource = gameState.resources.find(r => r.x === gridX && r.y === gridY);
+            const player = Object.values(gameState.players).find(p => p.x === gridX && p.y === gridY);
+            
+            const tooltip = document.getElementById('tooltip');
+            
+            if (resource) {
+                tooltip.textContent = resource.name;
+                tooltip.style.display = 'block';
+                tooltip.style.left = (x + 15) + 'px';
+                tooltip.style.top = (y + 15) + 'px';
+            } else if (player) {
+                tooltip.textContent = player.name;
+                tooltip.style.display = 'block';
+                tooltip.style.left = (x + 15) + 'px';
+                tooltip.style.top = (y + 15) + 'px';
+            } else {
+                hideTooltip();
+            }
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+
+        function showRadialMenu(x, y, gridX, gridY) {
+            const menu = document.getElementById('radial-menu');
+            menu.style.display = 'block';
+            menu.style.left = (x - 100) + 'px';
+            menu.style.top = (y - 100) + 'px';
+            targetMarchCell = { x: gridX, y: gridY };
+        }
+
+        function hideRadialMenu() {
+            document.getElementById('radial-menu').style.display = 'none';
+            selectedCell = null;
+        }
+
+        function selectAction(action) {
+            if (action === 'march') {
+                showTroopModal();
+            }
+            hideRadialMenu();
+        }
+
+        function showTroopModal() {
+            const modal = document.getElementById('troop-select-modal');
+            const myPlayer = gameState.players[gameState.myId];
+            
+            if (!myPlayer) return;
+            
+            const infantrySlider = document.getElementById('infantry-slider');
+            const cavalrySlider = document.getElementById('cavalry-slider');
+            
+            infantrySlider.max = myPlayer.troops.infantry;
+            cavalrySlider.max = myPlayer.troops.cavalry;
+            infantrySlider.value = 0;
+            cavalrySlider.value = 0;
+            
+            document.getElementById('infantry-max').textContent = myPlayer.troops.infantry;
+            document.getElementById('cavalry-max').textContent = myPlayer.troops.cavalry;
+            document.getElementById('infantry-selected').textContent = `0 / ${myPlayer.troops.infantry}`;
+            document.getElementById('cavalry-selected').textContent = `0 / ${myPlayer.troops.cavalry}`;
+            
+            infantrySlider.oninput = () => {
+                document.getElementById('infantry-selected').textContent = 
+                    `${infantrySlider.value} / ${myPlayer.troops.infantry}`;
+            };
+            
+            cavalrySlider.oninput = () => {
+                document.getElementById('cavalry-selected').textContent = 
+                    `${cavalrySlider.value} / ${myPlayer.troops.cavalry}`;
+            };
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeTroopModal() {
+            document.getElementById('troop-select-modal').style.display = 'none';
+            targetMarchCell = null;
+        }
+
+        function confirmMarch() {
+            if (!targetMarchCell) return;
+            
+            const infantry = parseInt(document.getElementById('infantry-slider').value);
+            const cavalry = parseInt(document.getElementById('cavalry-slider').value);
+            
+            if (infantry + cavalry === 0) {
+                closeTroopModal();
+                return;
+            }
+            
+            socket.emit('march', {
+                targetX: targetMarchCell.x,
+                targetY: targetMarchCell.y,
+                infantry,
+                cavalry
+            });
+            
+            closeTroopModal();
+        }
+
+        function recruit(type) {
+            const count = 10;
+            socket.emit('recruit', { type, count });
+        }
+
+        function showBattleNotification(message) {
+            const notification = document.getElementById('battle-notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 2000);
+        }
+
+        function zoomIn() {
+            zoom = Math.min(3, zoom * 1.2);
+        }
+
+        function zoomOut() {
+            zoom = Math.max(0.3, zoom * 0.8);
+        }
+
+        function resetZoom() {
+            zoom = 1;
+            const myPlayer = gameState.players[gameState.myId];
+            if (myPlayer) {
+                centerOnPlayer(myPlayer);
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
