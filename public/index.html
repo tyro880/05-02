@@ -855,6 +855,62 @@
             font-size: 12px;
             color: #888;
         }
+
+        .resource-value {
+            transition: color 0.3s ease, transform 0.3s ease;
+        }
+
+        .resource-value.updated {
+            color: #4ecdc4 !important;
+            transform: scale(1.1);
+        }
+
+        .recruit-btn.loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .recruit-btn.loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .back-to-map-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: rgba(78, 205, 196, 0.2);
+            border: 1px solid rgba(78, 205, 196, 0.4);
+            border-radius: 10px;
+            color: #4ecdc4;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .back-to-map-btn:hover {
+            background: rgba(78, 205, 196, 0.3);
+            transform: scale(1.02);
+        }
+
+        .back-to-map-btn-icon {
+            font-size: 16px;
+        }
     </style>
 </head>
 <body>
@@ -1002,7 +1058,13 @@
                         <span class="castle-title-icon">🏰</span>
                         <span>我的城堡</span>
                     </div>
-                    <button class="close-castle-btn" onclick="closeCastle()">×</button>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button class="back-to-map-btn" onclick="closeCastle()">
+                            <span class="back-to-map-btn-icon">🗺️</span>
+                            <span>返回地图</span>
+                        </button>
+                        <button class="close-castle-btn" onclick="closeCastle()">×</button>
+                    </div>
                 </div>
 
                 <div class="castle-resources">
@@ -1136,6 +1198,12 @@
             buildings: null
         };
 
+        let isRecruiting = false;
+        let isMarching = false;
+        let animatedResources = null;
+        let lastCastleClickTime = 0;
+        const CASTLE_CLICK_COOLDOWN = 500;
+
         let canvas, ctx;
         let cellSize = 30;
         let offsetX = 0;
@@ -1185,6 +1253,9 @@
             socket.on('buildingUpgradeStarted', handleBuildingUpgradeStarted);
             socket.on('buildingsUpdated', handleBuildingsUpdated);
             socket.on('resourceProduced', handleResourceProduced);
+            
+            socket.on('recruitAck', handleRecruitAck);
+            socket.on('marchAck', handleMarchAck);
             
             document.addEventListener('click', handleDocumentClick);
             
@@ -1353,9 +1424,9 @@
 
         function updatePlayerPanel(player) {
             document.getElementById('player-name').textContent = player.name;
-            document.getElementById('food-value').textContent = Math.floor(player.resources.food);
-            document.getElementById('gold-value').textContent = Math.floor(player.resources.gold);
-            document.getElementById('wood-value').textContent = Math.floor(player.resources.wood);
+            
+            startResourceAnimation(player.resources);
+            
             document.getElementById('troops-value').textContent = player.troops.infantry + player.troops.cavalry;
             document.getElementById('infantry-value').textContent = player.troops.infantry;
             document.getElementById('cavalry-value').textContent = player.troops.cavalry;
@@ -2384,6 +2455,7 @@
 
         function confirmMarch() {
             if (!targetMarchCell) return;
+            if (isMarching) return;
             
             const infantry = parseInt(document.getElementById('infantry-slider').value);
             const cavalry = parseInt(document.getElementById('cavalry-slider').value);
@@ -2393,18 +2465,38 @@
                 return;
             }
             
+            isMarching = true;
+            
+            const confirmBtn = document.querySelector('#troop-select-modal .modal-btn.confirm');
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.style.opacity = '0.5';
+                confirmBtn.textContent = '出征中...';
+            }
+            
             socket.emit('march', {
                 targetX: targetMarchCell.x,
                 targetY: targetMarchCell.y,
                 infantry,
                 cavalry
             });
-            
-            closeTroopModal();
         }
 
         function recruit(type) {
+            if (isRecruiting) return;
+            if (!gameState.hasBarracks) {
+                console.log('需要建造兵营才能招兵');
+                return;
+            }
+
             const count = 10;
+            isRecruiting = true;
+
+            const recruitBtns = document.querySelectorAll('.recruit-btn');
+            recruitBtns.forEach(btn => {
+                btn.classList.add('loading');
+            });
+
             socket.emit('recruit', { type, count });
         }
 
@@ -2438,6 +2530,11 @@
         let currentBuildGridY = -1;
 
         function openCastle() {
+            const now = Date.now();
+            if (now - lastCastleClickTime < CASTLE_CLICK_COOLDOWN) {
+                return;
+            }
+            lastCastleClickTime = now;
             socket.emit('openCastle');
         }
 
@@ -2726,6 +2823,135 @@
 
             if (messages.length > 0) {
                 console.log('资源产出:', messages.join(', '));
+            }
+        }
+
+        function handleRecruitAck(data) {
+            isRecruiting = false;
+
+            const recruitBtns = document.querySelectorAll('.recruit-btn');
+            recruitBtns.forEach(btn => {
+                btn.classList.remove('loading');
+            });
+
+            if (data.success) {
+                console.log(`招兵成功: ${data.type} x${data.count}`);
+            } else {
+                console.log(`招兵失败: ${data.reason}`);
+                if (data.reason === '资源不足') {
+                    showBattleNotification('资源不足，无法招兵');
+                }
+            }
+        }
+
+        function handleMarchAck(data) {
+            isMarching = false;
+
+            const confirmBtn = document.querySelector('#troop-select-modal .modal-btn.confirm');
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.style.opacity = '1';
+                confirmBtn.textContent = '出征';
+            }
+
+            if (data.success) {
+                console.log(`出征成功: armyId=${data.armyId}`);
+                closeTroopModal();
+            } else {
+                console.log(`出征失败: ${data.reason}`);
+                showBattleNotification(`出征失败: ${data.reason}`);
+            }
+        }
+
+        let previousResources = null;
+        let animationFrameId = null;
+
+        function startResourceAnimation(newResources) {
+            if (!previousResources) {
+                previousResources = { ...newResources };
+                return;
+            }
+
+            const startResources = { ...previousResources };
+            const endResources = { ...newResources };
+            
+            const changed = 
+                startResources.gold !== endResources.gold ||
+                startResources.food !== endResources.food ||
+                startResources.wood !== endResources.wood ||
+                startResources.iron !== endResources.iron;
+
+            if (!changed) {
+                return;
+            }
+
+            const duration = 500;
+            const startTime = Date.now();
+
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const easeProgress = 1 - Math.pow(1 - progress, 3);
+
+                const current = {
+                    gold: Math.round(startResources.gold + (endResources.gold - startResources.gold) * easeProgress),
+                    food: Math.round(startResources.food + (endResources.food - startResources.food) * easeProgress),
+                    wood: Math.round(startResources.wood + (endResources.wood - startResources.wood) * easeProgress),
+                    iron: Math.round(startResources.iron + (endResources.iron - startResources.iron) * easeProgress)
+                };
+
+                updateResourceDisplay(current, endResources, progress);
+
+                if (progress < 1) {
+                    animationFrameId = requestAnimationFrame(animate);
+                } else {
+                    animationFrameId = null;
+                    previousResources = { ...endResources };
+                }
+            }
+
+            animate();
+        }
+
+        function updateResourceDisplay(resources, targetResources, progress) {
+            const goldEl = document.getElementById('gold-value');
+            const foodEl = document.getElementById('food-value');
+            const woodEl = document.getElementById('wood-value');
+            const infantryEl = document.getElementById('infantry-value');
+            const cavalryEl = document.getElementById('cavalry-value');
+
+            if (goldEl) goldEl.textContent = Math.floor(resources.gold);
+            if (foodEl) foodEl.textContent = Math.floor(resources.food);
+            if (woodEl) woodEl.textContent = Math.floor(resources.wood);
+
+            const castleGoldEl = document.getElementById('castle-gold-value');
+            const castleFoodEl = document.getElementById('castle-food-value');
+            const castleWoodEl = document.getElementById('castle-wood-value');
+            const castleIronEl = document.getElementById('castle-iron-value');
+
+            if (castleGoldEl) castleGoldEl.textContent = Math.floor(resources.gold);
+            if (castleFoodEl) castleFoodEl.textContent = Math.floor(resources.food);
+            if (castleWoodEl) castleWoodEl.textContent = Math.floor(resources.wood);
+            if (castleIronEl) castleIronEl.textContent = Math.floor(resources.iron);
+
+            if (progress >= 1) {
+                const allResourceElements = [
+                    goldEl, foodEl, woodEl,
+                    castleGoldEl, castleFoodEl, castleWoodEl, castleIronEl
+                ];
+                allResourceElements.forEach(el => {
+                    if (el) {
+                        el.classList.add('updated');
+                        setTimeout(() => {
+                            el.classList.remove('updated');
+                        }, 300);
+                    }
+                });
             }
         }
 

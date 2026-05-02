@@ -302,20 +302,30 @@ io.on('connection', (socket) => {
 
   socket.on('recruit', (data) => {
     const player = gameState.players.get(playerId);
-    if (!player) return;
+    if (!player) {
+      socket.emit('recruitAck', { success: false, reason: '玩家不存在' });
+      return;
+    }
+
+    if (!hasBarracks(player)) {
+      socket.emit('recruitAck', { success: false, reason: '需要建造兵营' });
+      return;
+    }
 
     const { type, count } = data;
+    let success = false;
+    let reason = '';
+
     if (type === 'infantry') {
       const cost = count * 10;
-      if (player.resources.gold >= cost && player.resources.food >= cost / 2) {
+      const foodCost = cost / 2;
+      if (player.resources.gold >= cost && player.resources.food >= foodCost) {
         player.resources.gold -= cost;
-        player.resources.food -= cost / 2;
+        player.resources.food -= foodCost;
         player.troops.infantry += count;
-        io.emit('playerUpdated', {
-          id: playerId,
-          resources: player.resources,
-          troops: player.troops
-        });
+        success = true;
+      } else {
+        reason = '资源不足';
       }
     } else if (type === 'cavalry') {
       const cost = count * 25;
@@ -323,22 +333,50 @@ io.on('connection', (socket) => {
         player.resources.gold -= cost;
         player.resources.food -= cost;
         player.troops.cavalry += count;
-        io.emit('playerUpdated', {
-          id: playerId,
-          resources: player.resources,
-          troops: player.troops
-        });
+        success = true;
+      } else {
+        reason = '资源不足';
       }
+    } else {
+      reason = '无效的兵种类型';
+    }
+
+    if (success) {
+      io.emit('playerUpdated', {
+        id: playerId,
+        resources: player.resources,
+        troops: player.troops,
+        buildings: player.buildings,
+        hasBarracks: hasBarracks(player)
+      });
+      socket.emit('recruitAck', { 
+        success: true, 
+        type, 
+        count,
+        resources: player.resources,
+        troops: player.troops
+      });
+    } else {
+      socket.emit('recruitAck', { success: false, reason });
     }
   });
 
   socket.on('march', (data) => {
     const player = gameState.players.get(playerId);
-    if (!player) return;
+    if (!player) {
+      socket.emit('marchAck', { success: false, reason: '玩家不存在' });
+      return;
+    }
 
     const { targetX, targetY, infantry, cavalry } = data;
     
+    if (infantry + cavalry === 0) {
+      socket.emit('marchAck', { success: false, reason: '至少需要选择一个士兵' });
+      return;
+    }
+
     if (infantry > player.troops.infantry || cavalry > player.troops.cavalry) {
+      socket.emit('marchAck', { success: false, reason: '兵力不足' });
       return;
     }
 
@@ -396,6 +434,12 @@ io.on('connection', (socket) => {
       estimatedTime: estimatedTime,
       status: 'marching',
       isReturning: false
+    });
+
+    socket.emit('marchAck', {
+      success: true,
+      armyId,
+      troops: player.troops
     });
   });
 
